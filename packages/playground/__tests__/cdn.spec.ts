@@ -22,7 +22,12 @@ describe('CDN address resolution', () => {
 		[`${unpkg}@scope/widget@2.0.0/feature`, jsdelivr, `${jsdelivr}@scope/widget@2.0.0/feature/+esm`],
 		[`${unpkg}widget@2.0.0/dist/index.js`, jsdelivr, `${jsdelivr}widget@2.0.0/dist/index.js/+esm`],
 		[`${unpkg}@scope/widget@2.0.0/dist/index.css?theme=dark`, jsdelivr, `${jsdelivr}@scope/widget@2.0.0/dist/index.css?theme=dark`],
-		[`${jsdelivr}vue/dist/vue.runtime.esm-browser.js`, unpkg, `${unpkg}vue/dist/vue.runtime.esm-browser.js`]
+		// esm.unpkg 会改写原样文件里的裸导入，显式脚本改由 unpkg.com 按字面路径提供。
+		[`${jsdelivr}vue/dist/vue.runtime.esm-browser.js`, unpkg, 'https://unpkg.com/vue/dist/vue.runtime.esm-browser.js'],
+		[`${jsdelivr}@scope/widget@1.2.3/dist/index.mjs?v=1#entry`, unpkg, 'https://unpkg.com/@scope/widget@1.2.3/dist/index.mjs?v=1#entry'],
+		[`${jsdelivr}@scope/widget@1.2.3/dist/index.css`, unpkg, `${unpkg}@scope/widget@1.2.3/dist/index.css`],
+		['https://unpkg.com/widget@2.0.0/dist/child.js', unpkg, 'https://unpkg.com/widget@2.0.0/dist/child.js'],
+		[`${unpkg}widget@2.0.0/es2022/widget.mjs`, unpkg, `${unpkg}widget@2.0.0/es2022/widget.mjs`]
 	])('converts %s to the selected node', (url, cdn, expected) => {
 		expect(resolveCdnURL(url, undefined, { runtime: { cdn } })).toBe(expected);
 	});
@@ -41,14 +46,21 @@ describe('CDN address resolution', () => {
 			.toBe('https://cdn.example.test/npm/@deot/vc-components@%5E1.3.0/dist/index.legacy.js');
 	});
 
-	it('maps the vc legacy file to its exports subpath on ESM UNPKG', () => {
-		const legacy = createBuiltinImports()['@deot/vc-components'];
-		expect(resolveCdnURL(legacy, undefined, { runtime: { cdn: unpkg } }))
-			.toBe(`${unpkg}@deot/vc-components@%5E1.3.0/legacy`);
-		expect(resolveCdnURL(legacy, undefined, { runtime: { cdn: 'https://unpkg.com' } }))
+	it('keeps built-in vc scripts untransformed on ESM UNPKG so their bare imports use the import map', () => {
+		const imports = createBuiltinImports();
+		const config = { runtime: { cdn: unpkg } };
+		expect(resolveCdnURL(imports['@deot/vc-components'], undefined, config))
 			.toBe('https://unpkg.com/@deot/vc-components@%5E1.3.0/dist/index.legacy.js');
-		expect(resolveCdnURL(createBuiltinStyles()['@deot/vc-components/dist/index.style.css'], undefined, { runtime: { cdn: unpkg } }))
+		expect(resolveCdnURL(imports['@deot/vc'], undefined, config))
+			.toBe('https://unpkg.com/@deot/vc@%5E1.3.0/dist/index.js');
+		expect(resolveCdnURL(imports.vue, undefined, config))
+			.toBe('https://unpkg.com/vue/dist/vue.runtime.esm-browser.js');
+		// ESM 转换入口与样式仍使用 esm.unpkg。
+		expect(resolveCdnURL(imports['lodash-es'], undefined, config)).toBe(`${unpkg}lodash-es`);
+		expect(resolveCdnURL(createBuiltinStyles()['@deot/vc-components/dist/index.style.css'], undefined, config))
 			.toBe(`${unpkg}@deot/vc-components@%5E1.3.0/dist/index.style.css`);
+		expect(resolveCdnURL(imports['@deot/vc-components'], undefined, { runtime: { cdn: 'https://unpkg.com' } }))
+			.toBe('https://unpkg.com/@deot/vc-components@%5E1.3.0/dist/index.legacy.js');
 		expect(cdnModuleName(`${jsdelivr}@deot/vc@%5E1.3.0/+esm`)).toBe('@deot/vc');
 	});
 
@@ -106,7 +118,7 @@ describe('CDN address resolution', () => {
 		const store = createRuntimeStore(files, 'App.vue', {});
 		await vi.waitFor(() => expect(store.files['src/App.vue'].compiled.js).toContain('ready'));
 		expect(store.getImportMap().imports?.widget).toBe(`${unpkg}widget@1.0.0?signed=1`);
-		expect(store.resourceLinks?.esModuleShims).toContain(`${unpkg}es-module-shims@1.5.18/dist/es-module-shims.wasm.js?raw`);
+		expect(store.resourceLinks?.esModuleShims).toContain('https://unpkg.com/es-module-shims@1.5.18/dist/es-module-shims.wasm.js?raw');
 		const count = cdn.mock.calls.length;
 		store.getImportMap();
 		expect(cdn).toHaveBeenCalledTimes(count);
@@ -149,8 +161,8 @@ describe('CDN address resolution', () => {
 		const loader = createRemoteLoader(imports, { vue: {}, vueRouter: {} });
 		await expect(loader.load(source)).resolves.toMatchObject({ value: 42 });
 		expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
-			`${unpkg}feature@1.0.0/dist/index.js?signed=1`,
-			`${unpkg}feature@1.0.0/dist/child.js?signed=1`
+			'https://unpkg.com/feature@1.0.0/dist/index.js?signed=1',
+			'https://unpkg.com/feature@1.0.0/dist/child.js?signed=1'
 		]);
 		expect(cdn).toHaveBeenCalledTimes(2);
 		expect(imports.feature).toBe(source);

@@ -11,7 +11,6 @@ const DOCS_ESM_ENTRY = /^@deot\/docs-(?:client|locale|markdown|playground|render
  */
 const VC_CDN_RANGE = '^1.3.0';
 const VC_PACKAGES = new Set(['@deot/vc', '@deot/vc-shared', '@deot/vc-hooks', '@deot/vc-locale', '@deot/vc-components']);
-const VC_LEGACY_ASSET = /^(@deot\/vc-components(?:@[^/]+)?)\/dist\/index\.legacy\.js$/u;
 
 const withVcRange = (asset: string) => {
 	const match = asset.match(/^((?:@[^/]+\/)?[^/@]+)(\/.*)$/u);
@@ -127,6 +126,14 @@ export const isCdnEsmURL = (url: string) => (
 	/\/\+esm(?:[?#]|$)/u.test(url) || npmCdnUrl(url)?.url.hostname === 'esm.unpkg.com'
 );
 
+/*
+ * esm.unpkg 会把原样脚本里的裸导入改写成带版本的绝对地址，绕过 import map，Vue 等出现第二份实例；
+ * 它的 ?raw 又按 exports 重新解析路径（如 vc-components 的 dist 文件会循环重定向）。
+ * 所以选中 esm.unpkg 时，jsDelivr / unpkg.com 上的显式脚本改由按字面路径提供文件的 unpkg.com 加载，
+ * 与 jsDelivr 一样保持原样，裸导入交给 import map；esm.unpkg 自己的地址本就是转换结果，保持不变。
+ */
+const UNPKG_FILE_ORIGIN = 'https://unpkg.com';
+
 // 内置转换先行，用户钩子最后执行；不修改配置或缓存里的原始 URL。
 export const resolveCdnURL = (
 	url: string,
@@ -137,12 +144,13 @@ export const resolveCdnURL = (
 	const target = config.runtime?.cdn || cdnURL;
 	let converted = url;
 	if (parsed && target) {
-		const origin = normalizeCdnURL(target);
+		let origin = normalizeCdnURL(target);
 		const unpkg = new URL(origin).hostname === 'esm.unpkg.com';
 		let asset = parsed.asset;
-		if (unpkg) {
-			// esm.unpkg 遵循 exports，legacy 文件只能通过 `/legacy` 子路径访问。
-			asset = asset.replace(/\/\+esm$/u, '').replace(VC_LEGACY_ASSET, '$1/legacy');
+		if (unpkg && parsed.url.hostname !== 'esm.unpkg.com' && /\.m?js$/u.test(parsed.path)) {
+			origin = UNPKG_FILE_ORIGIN;
+		} else if (unpkg) {
+			asset = asset.replace(/\/\+esm$/u, '');
 			if (DOCS_ESM_ENTRY.test(parsed.name) && (!parsed.path || parsed.path === '/+esm')) {
 				asset += '/dist/index.js';
 			}
