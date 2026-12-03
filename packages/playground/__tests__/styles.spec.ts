@@ -26,7 +26,7 @@ describe('runtime styles', () => {
 		const urls = createRuntimeStyleUrls('https://cdn.example.test/npm');
 		expect(urls).toEqual([
 			'/local/normalize.css',
-			'https://cdn.example.test/npm/@deot/vc-components/dist/index.style.css',
+			'https://cdn.example.test/npm/@deot/vc-components@%5E1.3.0/dist/index.style.css',
 			'/managed.css',
 			'/extra.css'
 		]);
@@ -36,7 +36,7 @@ describe('runtime styles', () => {
 		clearPlaygroundMaps();
 		expect(createRuntimeStyleUrls()).toEqual([
 			'https://cdn.jsdelivr.net/npm/@deot/style/dist/index.normalize-only.css',
-			'https://cdn.jsdelivr.net/npm/@deot/vc-components/dist/index.style.css',
+			'https://cdn.jsdelivr.net/npm/@deot/vc-components@%5E1.3.0/dist/index.style.css',
 			'https://cdn.jsdelivr.net/npm/@deot/style/dist/index.css'
 		]);
 	});
@@ -48,7 +48,7 @@ describe('runtime styles', () => {
 		setPlaygroundSiteStyles(styles);
 		expect(createRuntimeStyleUrls()).toEqual([
 			'https://esm.unpkg.com/@deot/style/dist/index.normalize-only.css?signed=1',
-			'https://esm.unpkg.com/@deot/vc-components/dist/index.style.css?signed=1',
+			'https://esm.unpkg.com/@deot/vc-components@%5E1.3.0/dist/index.style.css?signed=1',
 			'https://esm.unpkg.com/@deot/style/dist/index.css?signed=1',
 			'/shared.css'
 		]);

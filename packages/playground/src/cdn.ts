@@ -3,6 +3,22 @@ import { DEFAULT_CDN_URL } from './constants';
 // ESM UNPKG 会将带 style 字段的包根地址重定向到 CSS，Docs 使用已知 JS 入口。
 const DOCS_ESM_ENTRY = /^@deot\/docs-(?:client|locale|markdown|playground|renderer|theme)$/u;
 
+/*
+ * @deot/vc 1.3 起 vc-components 的 dist/index.js 为按需入口，组件 chunk 在 JS 里 import CSS，
+ * 浏览器原生 ESM / import map 无法加载；沙箱固定使用单文件 legacy 产物 + 完整样式。
+ * 内置 vc 资源的 URL 带上版本范围，避免以后产物结构再变时影响已发布的站点。
+ * 资源键（覆盖配置使用）仍保持不带版本。
+ */
+const VC_CDN_RANGE = '^1.3.0';
+const VC_PACKAGES = new Set(['@deot/vc', '@deot/vc-shared', '@deot/vc-hooks', '@deot/vc-locale', '@deot/vc-components']);
+const VC_LEGACY_ASSET = /^(@deot\/vc-components(?:@[^/]+)?)\/dist\/index\.legacy\.js$/u;
+
+const withVcRange = (asset: string) => {
+	const match = asset.match(/^((?:@[^/]+\/)?[^/@]+)(\/.*)$/u);
+	// 直接写编码后的形式，与 URL 解析（pathname）后的结果一致，样式去重与覆盖比较不受影响。
+	return match && VC_PACKAGES.has(match[1]) ? `${match[1]}@${encodeURIComponent(VC_CDN_RANGE)}${match[2]}` : asset;
+};
+
 const PREVIEW_STYLE_ASSETS = [
 	'@deot/style/dist/index.normalize-only.css',
 	'@deot/vc-components/dist/index.style.css',
@@ -14,7 +30,7 @@ const BUILTIN_IMPORT_ASSETS: Record<string, string> = {
 	'@deot/vc-shared': '@deot/vc-shared/dist/index.js',
 	'@deot/vc-hooks': '@deot/vc-hooks/dist/index.js',
 	'@deot/vc-locale': '@deot/vc-locale/dist/index.js',
-	'@deot/vc-components': '@deot/vc-components/dist/index.js',
+	'@deot/vc-components': '@deot/vc-components/dist/index.legacy.js',
 	'@deot/helper-resize': '@deot/helper-resize/dist/index.js',
 	'@deot/helper-utils': '@deot/helper-utils/dist/index.js',
 	'@deot/helper-cache': '@deot/helper-cache/dist/index.js',
@@ -49,7 +65,7 @@ const jsdelivrEsmURL = (asset: string) => cdnJoin(DEFAULT_CDN_URL, asset);
 
 export const SASS_CDN_URL = jsdelivrEsmURL('sass/+esm');
 
-const cdnAsset = (cdnURL: string, asset: string) => cdnJoin(normalizeCdnURL(cdnURL), asset);
+const cdnAsset = (cdnURL: string, asset: string) => cdnJoin(normalizeCdnURL(cdnURL), withVcRange(asset));
 
 export const createBuiltinImports = (
 	cdnURL = DEFAULT_CDN_URL
@@ -125,7 +141,8 @@ export const resolveCdnURL = (
 		const unpkg = new URL(origin).hostname === 'esm.unpkg.com';
 		let asset = parsed.asset;
 		if (unpkg) {
-			asset = asset.replace(/\/\+esm$/u, '');
+			// esm.unpkg 遵循 exports，legacy 文件只能通过 `/legacy` 子路径访问。
+			asset = asset.replace(/\/\+esm$/u, '').replace(VC_LEGACY_ASSET, '$1/legacy');
 			if (DOCS_ESM_ENTRY.test(parsed.name) && (!parsed.path || parsed.path === '/+esm')) {
 				asset += '/dist/index.js';
 			}

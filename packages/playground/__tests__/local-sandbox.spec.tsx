@@ -319,7 +319,7 @@ const overlay = inject('docs:playground').overlay
 			expect(links().map(link => link.href)).toEqual([
 				'/host.css',
 				'/local/normalize.css',
-				'https://cdn.jsdelivr.net/npm/@deot/vc-components/dist/index.style.css',
+				'https://cdn.jsdelivr.net/npm/@deot/vc-components@%5E1.3.0/dist/index.style.css',
 				'/override.css'
 			].map(url => new URL(url, document.baseURI).href));
 			const stylesheet = links().find(link => link.href === new URL('/override.css', document.baseURI).href)!;
@@ -426,7 +426,7 @@ const update = () => { label.value += '!'; };
 			await vi.waitFor(() => expect(wrapper.get('button').text()).toBe(`${label}!`));
 			expect(wrapper.get('a').attributes('href')).toBe('/guide');
 			expect(wrapper.findAll('section')).toHaveLength(2);
-			expect(fetchRequest).toHaveBeenCalledWith('https://cdn.jsdelivr.net/npm/@deot/vc/dist/index.js');
+			expect(fetchRequest).toHaveBeenCalledWith('https://cdn.jsdelivr.net/npm/@deot/vc@%5E1.3.0/dist/index.js');
 			(wrapper.vm as unknown as { refresh: () => void }).refresh();
 			await vi.waitFor(() => expect(wrapper.get('button').text()).toBe(label));
 			expect(errors).toEqual([]);

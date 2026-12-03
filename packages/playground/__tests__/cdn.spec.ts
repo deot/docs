@@ -27,6 +27,31 @@ describe('CDN address resolution', () => {
 		expect(resolveCdnURL(url, undefined, { runtime: { cdn } })).toBe(expected);
 	});
 
+	it('pins built-in vc assets to the legacy single-file build with a version range', () => {
+		const imports = createBuiltinImports();
+		// 浏览器原生 ESM 无法处理按需产物中的 CSS import，沙箱固定使用 legacy + 完整样式。
+		expect(imports['@deot/vc-components']).toBe(`${jsdelivr}@deot/vc-components@%5E1.3.0/dist/index.legacy.js`);
+		expect(imports['@deot/vc']).toBe(`${jsdelivr}@deot/vc@%5E1.3.0/dist/index.js`);
+		expect(imports['@deot/vc-shared']).toBe(`${jsdelivr}@deot/vc-shared@%5E1.3.0/dist/index.js`);
+		expect(imports['@deot/helper']).toBe(`${jsdelivr}@deot/helper/dist/index.js`);
+		// 覆盖配置使用的资源键保持不带版本。
+		expect(createBuiltinStyles()['@deot/vc-components/dist/index.style.css'])
+			.toBe(`${jsdelivr}@deot/vc-components@%5E1.3.0/dist/index.style.css`);
+		expect(createBuiltinImports('https://cdn.example.test/npm/')['@deot/vc-components'])
+			.toBe('https://cdn.example.test/npm/@deot/vc-components@%5E1.3.0/dist/index.legacy.js');
+	});
+
+	it('maps the vc legacy file to its exports subpath on ESM UNPKG', () => {
+		const legacy = createBuiltinImports()['@deot/vc-components'];
+		expect(resolveCdnURL(legacy, undefined, { runtime: { cdn: unpkg } }))
+			.toBe(`${unpkg}@deot/vc-components@%5E1.3.0/legacy`);
+		expect(resolveCdnURL(legacy, undefined, { runtime: { cdn: 'https://unpkg.com' } }))
+			.toBe('https://unpkg.com/@deot/vc-components@%5E1.3.0/dist/index.legacy.js');
+		expect(resolveCdnURL(createBuiltinStyles()['@deot/vc-components/dist/index.style.css'], undefined, { runtime: { cdn: unpkg } }))
+			.toBe(`${unpkg}@deot/vc-components@%5E1.3.0/dist/index.style.css`);
+		expect(cdnModuleName(`${jsdelivr}@deot/vc@%5E1.3.0/+esm`)).toBe('@deot/vc');
+	});
+
 	it.each(['client', 'locale', 'markdown', 'playground', 'renderer', 'theme'])('uses the explicit JS entry for docs-%s on UNPKG', (name) => {
 		const asset = `@deot/docs-${name}@1.1.8`;
 		const cdn = vi.fn(({ url }: { url: string }) => url);

@@ -255,7 +255,7 @@ describe('Playground', () => {
 		expect(wrapper.findComponent({ name: 'Sandbox' }).props('previewOptions').headHTML)
 			.not.toContain('cdn.example.com');
 		expect(store.options.builtinImportMap.value.imports['@deot/vc'])
-			.toBe(`${DEFAULT_CDN_URL}/@deot/vc/dist/index.js`);
+			.toBe(`${DEFAULT_CDN_URL}/@deot/vc@%5E1.3.0/dist/index.js`);
 		expect(wrapper.findComponent({ name: 'Sandbox' }).props('previewOptions').headHTML)
 			.toContain('name="viewport"');
 		expect(wrapper.findComponent({ name: 'Sandbox' }).props('previewOptions').headHTML)
@@ -315,7 +315,7 @@ describe('Playground', () => {
 		expect(normalizeCdnURL(' https://cdn.example.com/npm/ ')).toBe('https://cdn.example.com/npm');
 		expect(normalizeCdnURL('')).toBe(DEFAULT_CDN_URL);
 		expect(createBuiltinImports()['@deot/vc'])
-			.toBe(`${DEFAULT_CDN_URL}/@deot/vc/dist/index.js`);
+			.toBe(`${DEFAULT_CDN_URL}/@deot/vc@%5E1.3.0/dist/index.js`);
 		expect(createBuiltinImports().vue)
 			.toBe(`${DEFAULT_CDN_URL}/vue/dist/vue.runtime.esm-browser.js`);
 		expect(createBuiltinImports()['vue/server-renderer'])
@@ -324,7 +324,7 @@ describe('Playground', () => {
 		expect(createBuiltinImports('https://cdn.example.com/npm/')['lodash-es'])
 			.toBe(`${DEFAULT_CDN_URL}/lodash-es/+esm`);
 		expect(createRuntimePreviewOptions().headHTML)
-			.toContain(`${DEFAULT_CDN_URL}/@deot/vc-components/dist/index.style.css`);
+			.toContain(`${DEFAULT_CDN_URL}/@deot/vc-components@%5E1.3.0/dist/index.style.css`);
 
 		const wrapper = mountPlayground({
 			props: {
@@ -338,7 +338,7 @@ describe('Playground', () => {
 		const imports = store.options.builtinImportMap.value.imports;
 		const headHTML = wrapper.findComponent({ name: 'Sandbox' }).props('previewOptions').headHTML;
 
-		expect(imports['@deot/vc']).toBe('https://cdn.example.com/npm/@deot/vc/dist/index.js');
+		expect(imports['@deot/vc']).toBe('https://cdn.example.com/npm/@deot/vc@%5E1.3.0/dist/index.js');
 		expect(imports['lodash-es']).toBe(`${DEFAULT_CDN_URL}/lodash-es/+esm`);
 		expect(imports.custom).toBe('/custom.js');
 		expect(imports.vue)
@@ -346,7 +346,7 @@ describe('Playground', () => {
 		expect(imports['vue/server-renderer'])
 			.toBe('https://cdn.example.com/npm/vue/dist/server-renderer.esm-browser.js');
 		expect(headHTML).toContain('https://cdn.example.com/npm/@deot/style/dist/index.normalize-only.css');
-		expect(headHTML).toContain('https://cdn.example.com/npm/@deot/vc-components/dist/index.style.css');
+		expect(headHTML).toContain('https://cdn.example.com/npm/@deot/vc-components@%5E1.3.0/dist/index.style.css');
 		expect(headHTML).toContain('https://cdn.example.com/npm/@deot/style/dist/index.css');
 		expect(headHTML).not.toContain('cdn.jsdelivr.net');
 	});
@@ -372,7 +372,7 @@ describe('Playground', () => {
 		expect(imports.vue).toBe('/vue.js');
 		expect(imports.custom).toBe('/custom.js');
 		expect(imports.inherited).toBe('/inherited.js');
-		expect(imports['@deot/vc']).toBe(`${DEFAULT_CDN_URL}/@deot/vc/dist/index.js`);
+		expect(imports['@deot/vc']).toBe(`${DEFAULT_CDN_URL}/@deot/vc@%5E1.3.0/dist/index.js`);
 
 		removePlaygroundImportMapOverride('vue');
 		mountPlayground({
