@@ -126,6 +126,30 @@ const user: User = {
 Paragraph with **bold** and `inline code`.
 ```
 
+### 代码块标题与行高亮
+
+在语言后用 `[标题]` 显示文件名，用 `{行号}` 强调指定行，写法与 VitePress 一致：
+
+````markdown
+```ts [config.ts] {2,4-5}
+export default {
+	title: 'Docs',
+	base: '/',
+	lang: 'zh-CN',
+	theme: 'light'
+};
+```
+````
+
+```ts [config.ts] {2,4-5}
+export default {
+	title: 'Docs',
+	base: '/',
+	lang: 'zh-CN',
+	theme: 'light'
+};
+```
+
 ## HTML 内容
 
 <details>

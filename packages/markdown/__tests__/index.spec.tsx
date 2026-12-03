@@ -3,7 +3,7 @@
 import { defineComponent, provide, ref } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { zhCN } from '@deot/docs-locale';
-import { Markdown as MarkdownRenderer, toMarkdownTabId } from '../src/markdown';
+import { Markdown as MarkdownRenderer, parseFenceInfo, toMarkdownTabId } from '../src/markdown';
 import { Markdown, parseMarkdownSearchSections } from '../src';
 import { createHistoryTabQueryAdapter, matchMarkdownTabId } from '../src/tab-query';
 import { INDICATOR_RAIL_GAP } from '../src/indicator-anchor';
@@ -129,8 +129,16 @@ vi.mock('@deot/helper-dom', async () => {
 vi.mock('@deot/docs-playground', async () => {
 	const { default: RealCodePreview } = await import('../../playground/src/core/code-preview/code-preview.vue');
 	const { slugify } = await import('../../playground/src/utils');
+	const { parseHighlightLines, renderCodeHtml, resolveCodeLabel } = await import('../../playground/src/highlight');
+	const { ensureCodePreviewStyle } = await import('../../playground/src/core/code-preview/style');
+	const { observePreviewVisibility } = await import('../../playground/src/core/runtime/visibility');
 	return {
 		slugify,
+		parseHighlightLines,
+		renderCodeHtml,
+		resolveCodeLabel,
+		ensureCodePreviewStyle,
+		observePreviewVisibility,
 		CodePreview: defineComponent({
 			props: ['code', 'filename', 'language', 'copyLabel'],
 			unmounted: codePreviewUnmounted,
@@ -292,7 +300,39 @@ describe('markdown', () => {
 		expect(html).toContain('class="tip"');
 		expect(html).toContain('docs-markdown-callout-icon');
 		expect(html).toContain('md=""');
-		expect(html).toContain('<code class="language-ts">');
+		expect(html).toContain('data-lang="ts"');
+		expect(html).toContain('<code class="hljs"><span class="hljs-keyword">');
+	});
+
+	it('parses VitePress-style fence titles and highlighted lines', () => {
+		expect(parseFenceInfo('ts [config.ts] {2,4-5}')).toEqual({ language: 'ts', title: 'config.ts', lines: '2,4-5' });
+		expect(parseFenceInfo('[only title]')).toEqual({ language: '', title: 'only title', lines: '' });
+		expect(parseFenceInfo('js {x}')).toEqual({ language: 'js', title: '', lines: '' });
+
+		const html = MarkdownRenderer.render([
+			'```ts [config.ts] {2,4-5,9-1}',
+			'const a = 1;',
+			'const b = 2;',
+			'const c = 3;',
+			'const d = 4;',
+			'const e = 5;',
+			'```'
+		].join('\n'));
+		const template = document.createElement('template');
+		template.innerHTML = html;
+		const block = template.content.querySelector<HTMLElement>('[data-code-block]')!;
+		expect(block.dataset.title).toBe('config.ts');
+		expect(block.querySelector('.docs-code-preview__language')?.textContent).toBe('config.ts');
+		const lines = [...block.querySelectorAll('.docs-code-line')];
+		expect(lines).toHaveLength(5);
+		expect(lines.map(line => line.classList.contains('is-highlighted'))).toEqual([false, true, false, true, true]);
+		// 行包裹不改变源码文本，复制与 textContent 仍是原文。
+		expect(block.querySelector('code')?.textContent).toBe('const a = 1;\nconst b = 2;\nconst c = 3;\nconst d = 4;\nconst e = 5;\n');
+
+		// 制表符原样保留（显示交给 tab-size），挂载后复制的内容与源码一致。
+		const tabbed = document.createElement('template');
+		tabbed.innerHTML = MarkdownRenderer.render('```js {1}\nif (a) {\n\treturn 1;\n}\n```\n\n```js\n\tconst b = 2\n```');
+		expect([...tabbed.content.querySelectorAll('code')].map(code => code.textContent)).toEqual(['if (a) {\n\treturn 1;\n}\n', '\tconst b = 2\n']);
 	});
 
 	it('keeps Unicode heading ids and shares the slug with tabs', () => {
@@ -365,7 +405,7 @@ describe('markdown', () => {
 		expect(html).toContain('data-tab-title="Linux"');
 		expect(html).toContain('data-tab="android"');
 		expect(html).toContain('data-tab-title="Android"');
-		expect(html).toContain('language-ts');
+		expect(html).toContain('data-lang="ts"');
 		expect(html).toContain('Android install steps.');
 		expect(html).toMatch(/data-tab="android"[^>]*hidden/);
 		expect(html).not.toMatch(/data-tab="linux"[^>]*hidden/);
@@ -1122,13 +1162,44 @@ describe('markdown', () => {
 			'```'
 		].join('\n');
 		const wrapper = mount(Markdown, { props: { modelValue: source } });
-		await vi.waitFor(() => expect(wrapper.findAll('.docs-code-preview')).toHaveLength(3));
+		await vi.waitFor(() => expect(wrapper.findAll('.docs-code-preview__copy')).toHaveLength(3));
 
 		expect(wrapper.findAll('.docs-code-preview__language').map(item => item.text())).toEqual(['vue', 'js']);
 		expect(wrapper.findAll('.docs-code-preview code')[0].html()).toContain('hljs-tag');
 		expect(wrapper.findAll('.docs-code-preview code')[1].html()).toContain('hljs-keyword');
 		expect(wrapper.findAll('.docs-code-preview code')[2].text()).toBe('plain');
 		expect(document.querySelectorAll('#docs-code-preview-style')).toHaveLength(1);
+	});
+
+	it('mounts every code block from one shared app only after it nears the viewport', async () => {
+		const observers: Array<(entries: Array<{ isIntersecting: boolean }>) => void> = [];
+		vi.stubGlobal('IntersectionObserver', class {
+			constructor(callback: (entries: Array<{ isIntersecting: boolean }>) => void) {
+				observers.push(callback);
+			}
+
+			observe() {}
+
+			disconnect() {}
+		});
+		const wrapper = mount(Markdown, {
+			props: { modelValue: '```js\nconst a = 1\n```\n\n```ts\nconst b = 2\n```' }
+		});
+		await vi.waitFor(() => expect(observers).toHaveLength(2));
+		// 挂载前已是高亮后的静态结构。
+		expect(wrapper.findAll('.docs-code-preview__scroller.is-static code .hljs-keyword')).toHaveLength(2);
+		expect(wrapper.findAll('.docs-code-preview__copy')).toHaveLength(0);
+
+		observers[1]([{ isIntersecting: true }]);
+		await flushPromises();
+		expect(wrapper.findAll('.docs-code-preview__copy')).toHaveLength(1);
+		expect(wrapper.findAll('.docs-code-preview__scroller.is-static')).toHaveLength(1);
+		observers[0]([{ isIntersecting: true }]);
+		await flushPromises();
+		expect(wrapper.findAll('.docs-code-preview__copy')).toHaveLength(2);
+		expect(wrapper.findAll('.docs-code-preview code').map(code => code.text())).toEqual(['const a = 1', 'const b = 2']);
+		wrapper.unmount();
+		expect(codePreviewUnmounted).toHaveBeenCalledTimes(2);
 	});
 
 	it('cleans up mounted previews when source changes and the wrapper unmounts', async () => {
@@ -1144,7 +1215,7 @@ describe('markdown', () => {
 			'```'
 		].join('\n');
 		const wrapper = mount(Markdown, { props: { modelValue: source('js', 1) } });
-		await vi.waitFor(() => expect(wrapper.findAll('.docs-code-preview')).toHaveLength(1));
+		await vi.waitFor(() => expect(wrapper.findAll('.docs-code-preview__copy')).toHaveLength(1));
 		expect(wrapper.findAll('.docs-code-preview')).toHaveLength(1);
 		expect(wrapper.findAll('.playground')).toHaveLength(1);
 		const previewElement = wrapper.find('.docs-code-preview').element;

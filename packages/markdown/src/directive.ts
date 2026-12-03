@@ -1,4 +1,4 @@
-import { createApp, h, nextTick } from 'vue';
+import { Teleport, createApp, h, nextTick, shallowRef } from 'vue';
 import type { App, DirectiveBinding } from 'vue';
 import type { Language } from '@deot/docs-locale';
 import type { PlaygroundFiles } from '@deot/docs-playground';
@@ -21,6 +21,7 @@ import { collectPlaygroundDefaultsWarnings } from './playground-warnings';
 import type { MarkdownPlaygroundConfig, MarkdownPlaygroundDefaults, MarkdownPlaygroundMountProps } from './types';
 
 const mountedApps = new WeakMap<HTMLElement, App[]>();
+const disposers = new WeakMap<HTMLElement, Array<() => void>>();
 const renderVersions = new WeakMap<HTMLElement, number>();
 let playgroundModule: Promise<typeof import('@deot/docs-playground')> | undefined;
 const loadPlayground = () => (
@@ -29,6 +30,8 @@ const loadPlayground = () => (
 const defaultTabQuery = createHistoryTabQueryAdapter();
 
 const cleanup = (el: HTMLElement) => {
+	for (const dispose of disposers.get(el) || []) dispose();
+	disposers.delete(el);
 	for (const app of mountedApps.get(el) || []) app.unmount();
 	mountedApps.delete(el);
 	removeCheckEntries(el);
@@ -140,6 +143,78 @@ const mountTabs = (
 	});
 };
 
+type PlaygroundModule = typeof import('@deot/docs-playground');
+
+interface CodeBlockMount {
+	target: HTMLElement;
+	props: {
+		code: string;
+		language: string;
+		title: string;
+		highlightLines: string;
+		html?: string;
+		htmlVersion?: number;
+	};
+}
+
+/**
+ * 把原生 `<pre><code>`（Markdown 里的 HTML）包成与渲染期代码块相同的结构。
+ * @param el Markdown 根节点。
+ */
+const wrapRawCodeBlocks = (el: HTMLElement) => {
+	el.querySelectorAll<HTMLElement>('pre > code').forEach((code) => {
+		const pre = code.parentElement!;
+		if (pre.closest('[data-code-block]')) return;
+		const wrapper = document.createElement('div');
+		wrapper.className = 'docs-markdown-code-preview';
+		wrapper.dataset.codeBlock = '';
+		wrapper.dataset.lang = resolveBlockLanguage(code);
+		pre.replaceWith(wrapper);
+		wrapper.appendChild(pre);
+	});
+};
+
+/**
+ * 代码块整页共用一个应用：每块通过 Teleport 渲染 CodePreview，进入视口附近才挂载，
+ * 屏幕外的块保持渲染期的静态高亮结构，不创建 Scroller 实例。
+ * @param el Markdown 根节点。
+ * @param apps 当前根节点的应用列表。
+ * @param locale 界面语言。
+ * @param module Playground 模块。
+ */
+const mountCodeBlocks = (el: HTMLElement, apps: App[], locale: Language, module: PlaygroundModule) => {
+	wrapRawCodeBlocks(el);
+	const blocks = [...el.querySelectorAll<HTMLElement>('[data-code-block]')];
+	if (!blocks.length) return;
+	module.ensureCodePreviewStyle();
+	const mounts = shallowRef<CodeBlockMount[]>([]);
+	const app = createApp({
+		render: () => mounts.value.map(({ target, props }) => h(
+			Teleport,
+			{ to: target },
+			[h(module.CodePreview, { ...props, locale })]
+		))
+	});
+	app.mount(document.createElement('div'));
+	apps.push(app);
+	const stops = blocks.map(target => module.observePreviewVisibility(target, () => {
+		const code = target.querySelector('code');
+		const version = target.dataset.highlightVersion;
+		const props: CodeBlockMount['props'] = {
+			code: code?.textContent || '',
+			language: target.dataset.lang || '',
+			title: target.dataset.title || '',
+			highlightLines: target.dataset.lines || '',
+			// 原生 HTML 的代码块没有渲染期高亮，交给组件自己高亮。
+			html: version === undefined ? undefined : code?.innerHTML,
+			htmlVersion: version === undefined ? undefined : Number(version)
+		};
+		target.replaceChildren();
+		mounts.value = [...mounts.value, { target, props }];
+	}));
+	disposers.set(el, stops);
+};
+
 const render = async (el: HTMLElement, binding: DirectiveBinding<MarkdownDirectiveValue>) => {
 	cleanup(el);
 	const version = (renderVersions.get(el) || 0) + 1;
@@ -161,7 +236,7 @@ const render = async (el: HTMLElement, binding: DirectiveBinding<MarkdownDirecti
 	const adapter = binding.value.tabQuery || defaultTabQuery;
 	mountTabs(el, apps, binding.value.locale, adapter);
 
-	const blocks = el.querySelectorAll('pre code');
+	const blocks = el.querySelectorAll('[data-code-block], pre > code');
 	const playgrounds = el.querySelectorAll<HTMLElement>('div[data-playground]');
 	const check = getDocsCheck();
 	const checkEntries: DocsCheckEntry[] = check
@@ -186,20 +261,7 @@ const render = async (el: HTMLElement, binding: DirectiveBinding<MarkdownDirecti
 	}
 	const DocsPlayground = await loadPlayground();
 	if (renderVersions.get(el) !== version) return;
-	blocks.forEach((block) => {
-		const pre = block.parentElement;
-		if (!pre) return;
-		const mountPoint = document.createElement('div');
-		mountPoint.className = 'docs-markdown-code-preview';
-		pre.replaceWith(mountPoint);
-		const app = createApp(() => h(DocsPlayground.CodePreview, {
-			code: block.textContent || '',
-			language: resolveBlockLanguage(block),
-			locale: binding.value.locale
-		}));
-		app.mount(mountPoint);
-		apps.push(app);
-	});
+	mountCodeBlocks(el, apps, binding.value.locale, DocsPlayground);
 
 	const sitePlaygroundDefaults = binding.value.playground && typeof binding.value.playground === 'object'
 		? binding.value.playground

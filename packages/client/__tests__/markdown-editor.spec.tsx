@@ -63,9 +63,16 @@ vi.mock('@deot/docs-playground', async () => {
 	const { defineComponent } = await import('vue');
 	const { resolveCdnURL } = await import('../../playground/src/cdn');
 	const { slugify } = await import('../../playground/src/utils');
+	const { parseHighlightLines, renderCodeHtml, resolveCodeLabel } = await import('../../playground/src/highlight');
+	const { observePreviewVisibility } = await import('../../playground/src/core/runtime/visibility');
 	return {
 		resolveCdnURL,
 		slugify,
+		parseHighlightLines,
+		renderCodeHtml,
+		resolveCodeLabel,
+		observePreviewVisibility,
+		ensureCodePreviewStyle: () => undefined,
 		CodePreview: defineComponent({ props: ['code'], setup: props => () => <pre class="code-preview">{props.code}</pre> }),
 		Playground: defineComponent({ props: ['options', 'viewport'], setup: () => () => <div class="playground" /> })
 	};

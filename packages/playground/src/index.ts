@@ -36,10 +36,15 @@ export {
 export {
 	highlightCodeByLanguage,
 	highlightCode,
+	parseHighlightLines,
 	registerVueHighlight,
+	renderCodeHtml,
+	resolveCodeLabel,
 	resolveHighlightLanguage,
 	vueHighlight
 } from './highlight';
+export { ensureCodePreviewStyle } from './core/code-preview/style';
+export { observePreviewVisibility } from './core/runtime/visibility';
 export {
 	resolvePlaygroundTitleId,
 	slugify,

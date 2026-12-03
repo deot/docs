@@ -3,7 +3,8 @@ import anchor from 'markdown-it-anchor';
 import mdContainer from 'markdown-it-container';
 import markdownIt from 'markdown-it';
 import JSON5 from 'json5';
-import { slugify } from '@deot/docs-playground';
+import { getHighlightVersion } from '@deot/docs-theme';
+import { parseHighlightLines, renderCodeHtml, resolveCodeLabel, slugify } from '@deot/docs-playground';
 import type { PlaygroundFiles, PlaygroundView, PlaygroundViewport } from '@deot/docs-playground';
 import type { MarkdownPlaygroundConfig } from './types';
 import { collectPlaygroundWarnings } from './playground-warnings';
@@ -508,6 +509,43 @@ md.renderer.renderAttrs = (token) => {
 	}
 
 	return renderAttrs(token);
+};
+
+const FENCE_TITLE_RE = /\[([^\]]*)\]/u;
+const FENCE_LINES_RE = /\{([\d,\s-]+)\}/u;
+
+/**
+ * 解析代码块 info：`ts [config.ts] {2,4-6}` → 语言、标题、强调行（VitePress 写法）。
+ * @param info fence info 字符串。
+ * @returns 语言、标题与行号描述。
+ */
+export const parseFenceInfo = (info: string) => {
+	const value = info.trim();
+	const language = /^[^\s[{]+/u.exec(value)?.[0] || '';
+	return {
+		language,
+		title: FENCE_TITLE_RE.exec(value)?.[1].trim() || '',
+		lines: FENCE_LINES_RE.exec(value)?.[1].replace(/\s/gu, '') || ''
+	};
+};
+
+// 普通代码块在渲染期就输出高亮后的静态结构，与 CodePreview 的 DOM 一致；
+// 进入视口后才由指令换成带复制按钮与 Scroller 的组件，首帧不闪、不位移。
+md.renderer.rules.fence = (tokens, idx) => {
+	const token = tokens[idx];
+	const { language, title, lines } = parseFenceInfo(token.info);
+	const escape = md.utils.escapeHtml;
+	const label = resolveCodeLabel(language, '', title);
+	return [
+		`<div class="docs-markdown-code-preview" data-code-block data-lang="${escape(language)}"`,
+		` data-title="${escape(title)}" data-lines="${escape(lines)}" data-highlight-version="${getHighlightVersion()}">`,
+		'<div class="docs-code-preview">',
+		label ? `<span class="docs-code-preview__language" title="${escape(label)}">${escape(label)}</span>` : '',
+		'<div class="docs-code-preview__scroller is-static"><pre class="docs-code-preview__code"><code class="hljs">',
+		// 保留制表符：挂载时以 textContent 作为复制内容，必须与源码一致。
+		renderCodeHtml(token.content, language, parseHighlightLines(lines), true),
+		'</code></pre></div></div></div>\n'
+	].join('');
 };
 
 // 图片通常不带宽高，懒加载与异步解码避免首屏阻塞；显式声明的属性保持不变。

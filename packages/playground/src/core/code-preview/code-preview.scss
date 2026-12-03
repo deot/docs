@@ -75,10 +75,16 @@
 		min-width: 0;
 		min-height: 0;
 		flex: 1 1 auto;
+
+		// Markdown 渲染期的静态结构，挂载 Scroller 前用原生横向滚动，长行不被裁切。
+		&.is-static {
+			overflow-x: auto;
+		}
 	}
 
 	@include element(code) {
 		width: max-content;
+		tab-size: 4;
 		min-width: 100%;
 		min-height: 100%;
 		margin: 0;
@@ -93,6 +99,19 @@
 			overflow: visible;
 			background: var(--docs-background-color-light, var(--vc-background-color, #f7f8fa));
 			box-sizing: border-box;
+		}
+
+		// 行高亮铺满整行：抵消 code 的左右内边距，换行符仍留在行与行之间。
+		.docs-code-line {
+			display: inline-block;
+			min-width: 100%;
+			padding: 0 96px 0 24px;
+			margin: 0 -96px 0 -24px;
+			box-sizing: content-box;
+		}
+
+		.docs-code-line.is-highlighted {
+			background: rgb(142 150 170 / 16%);
 		}
 	}
 }
