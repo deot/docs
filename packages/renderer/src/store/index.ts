@@ -1,4 +1,4 @@
-import { reactive, readonly } from 'vue';
+import { reactive, readonly, shallowReactive } from 'vue';
 import type {
 	RendererDocument,
 	RendererDraggableNode,
@@ -50,12 +50,17 @@ export class RendererStore {
 	private viewportSession: ViewportSession;
 	private clipboardSession: ClipboardPayload | null = null;
 	private commands: ReturnType<typeof createDocumentCommands>;
+	/**
+	 * 文档版本。每次文档实际改动加一；`transient` 标记最后一次改动是否是
+	 * 拖拽中的临时状态（不进历史栈）。外部据此代替深度监听整篇文档。
+	 */
+	private revision = shallowReactive({ version: 0, transient: false });
 
 	constructor(document: RendererDocument, options: { historyLimit?: number } = {}) {
 		this.state = reactive({
 			document: cloneDocument(document)
 		});
-		this.history = new HistoryStack(options.historyLimit);
+		this.history = new HistoryStack(options.historyLimit, () => this.bump(false));
 		this.selection = reactive(new SelectionSession()) as SelectionSession;
 		this.viewportSession = new ViewportSession();
 		const self = this;
@@ -67,9 +72,31 @@ export class RendererStore {
 				self.state.document = value;
 			},
 			history: this.history,
-			selection: this.selection
+			selection: this.selection,
+			touch: () => this.bump(true)
 		};
 		this.commands = createDocumentCommands(host);
+	}
+
+	private bump(transient: boolean) {
+		this.revision.transient = transient;
+		this.revision.version += 1;
+	}
+
+	/**
+	 * 文档版本号，任何文档改动（含撤销、重做、外部重置）都会递增。
+	 * @returns 当前版本。
+	 */
+	get version() {
+		return this.revision.version;
+	}
+
+	/**
+	 * 最后一次改动是否为拖拽中的临时状态（不进历史栈）。
+	 * @returns 是否临时改动。
+	 */
+	get transientChange() {
+		return this.revision.transient;
 	}
 
 	get document() {
@@ -155,6 +182,15 @@ export class RendererStore {
 		this.commands.updatePlacement(id, value, options);
 	}
 
+	/**
+	 * 拖拽中批量更新多个节点的临时摆放，只产生一次文档改动，不写历史。
+	 * 拖拽结束后用 `commitPlacements` 提交。
+	 * @param values 节点 id 与目标摆放。
+	 */
+	previewPlacements(values: ReadonlyArray<{ id: string; placement: RendererPlacement }>) {
+		this.commands.previewPlacements(values);
+	}
+
 	commitPlacement(id: string, before: RendererPlacement, after: RendererPlacement) {
 		this.commitPlacements([{ id, before, after }]);
 	}
@@ -180,6 +216,7 @@ export class RendererStore {
 		this.selection.clear();
 		this.viewportSession.resetSession();
 		this.history.clear();
+		this.bump(false);
 	}
 
 	updateViewport(value: Partial<typeof this.viewportSession.state>) {

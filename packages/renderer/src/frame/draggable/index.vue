@@ -159,26 +159,17 @@
 				</Scroller>
 			</Ruler>
 		</div>
-		<div
+		<Minimap
 			v-if="store.viewport.showThumbnail"
-			class="docs-renderer-thumbnail"
-			@click="handleThumbnailClick"
-		>
-			<div class="docs-renderer-thumbnail__canvas" :style="thumbnailStyle">
-				<div
-					v-for="node in thumbnailNodes"
-					:key="node.id"
-					class="docs-renderer-thumbnail__node"
-					:style="thumbnailNodeStyle(node.placement)"
-				/>
-				<div
-					class="docs-renderer-thumbnail__visible"
-					:style="thumbnailVisibleStyle"
-					@mousedown.stop="handleThumbnailVisibleDown"
-					@click.stop
-				/>
-			</div>
-		</div>
+			:page="layout"
+			:nodes="thumbnailNodes"
+			:scale="scale"
+			:viewport-width="viewportSize.width"
+			:viewport-height="viewportSize.height"
+			:scroll-left="store.viewport.scrollLeft"
+			:scroll-top="store.viewport.scrollTop"
+			:get-scroll-wrapper="getScrollWrapper"
+		/>
 		<ZoomBar :scale="scale" :fit-scale="fitScale" @update:scale="handleScaleUpdate">
 			<template #aids>
 				<div class="docs-renderer-frame__controls">
@@ -201,11 +192,10 @@ import {
 	watch
 } from 'vue';
 import type { CSSProperties } from 'vue';
-import { Button, Message, Scroller } from '@deot/vc';
+import { Button, Scroller } from '@deot/vc';
 import { useLocale } from '@deot/docs-locale';
 import type { RendererModuleCatalog } from '../../catalog';
 import type {
-	RendererDraggableCapability,
 	RendererDraggableLayout,
 	RendererDraggableNode,
 	RendererModuleContext,
@@ -213,12 +203,18 @@ import type {
 	RendererResizeHandle
 } from '../../types';
 import type { RendererStore } from '../../store';
-import { RENDERER_WIDGET_MIME, getWidgetDragSession } from '../../widget/constants';
+import { getWidgetDragSession } from '../../widget/constants';
 import type { RendererCreateTarget } from '../../widget/constants';
 import RendererNode from '../../assist/renderer/node.vue';
 import ZoomBar from '../shared/zoom-bar.vue';
-import { captureZoomAnchor, restoreZoomAnchor } from '../shared/zoom-anchor';
 import { deactivateRendererSelection } from '../shared/blur-selection';
+import {
+	frameViewportStyle,
+	isWidgetDrag,
+	parseWidgetDrop,
+	useFrameCapabilities,
+	useFrameZoom
+} from '../shared/use-frame';
 import {
 	containGroupTranslation,
 	containRotatedPlacement,
@@ -227,8 +223,10 @@ import {
 } from './geometry';
 import type { Point } from './geometry';
 import GridLines from './grid-lines.vue';
+import Minimap from './minimap.vue';
 import Ruler from './ruler.vue';
 import { RULER_SIZE } from './ruler-paint';
+import { useFrameContextMenu } from './right-menu/use-context-menu';
 import PageViewer from '../../modules/shared/page/viewer.vue';
 import { createRendererPageNode, rendererContentBlocks } from '../../modules/shared/page';
 import {
@@ -238,11 +236,6 @@ import {
 } from '../../modules/shared/selection';
 import type { MarqueeRect } from '../../modules/shared/selection';
 import { rendererPageBackgroundCss } from '../../utils/page-background';
-import {
-	createRightMenuPortal,
-	RENDERER_RIGHT_MENU,
-	type RendererRightMenuAction
-} from './right-menu';
 
 const props = defineProps<{
 	store: RendererStore;
@@ -256,7 +249,6 @@ const { t } = useLocale(computed(() => props.context.locale));
 const root = ref<HTMLElement>();
 const artboard = ref<HTMLElement>();
 const scroller = ref<{ refresh: () => Promise<void> }>();
-const viewportSize = ref({ width: 0, height: 0 });
 const blocks = computed(() => rendererContentBlocks(
 	props.store.document.blocks as readonly RendererDraggableNode[]
 ));
@@ -295,33 +287,21 @@ const pageContext = computed(() => ({
 const selectedNodes = computed(() => props.store.selectedIds
 	.map(id => props.store.getNode(id) as RendererDraggableNode | undefined)
 	.filter((value): value is RendererDraggableNode => Boolean(value?.placement)));
-const capabilities = ref(new Map<string, RendererDraggableCapability>());
-let capabilityGeneration = 0;
-watch(
-	() => [
-		props.catalog,
-		blocks.value.map(node => `${node.id}:${node.module.type}`).join('|')
-	] as const,
-	async () => {
-		const active = ++capabilityGeneration;
-		const entries = await Promise.all(blocks.value.map(async (node) => {
-			try {
-				const definition = await props.catalog.get(node.module.type);
-				return [node.id, definition?.frames.draggable] as const;
-			} catch {
-				// 单个延迟模块不可用时只禁用该节点的几何编辑能力。
-				return [node.id, undefined] as const;
-			}
-		}));
-		if (active !== capabilityGeneration) return;
-		capabilities.value = new Map(entries.filter(
-			(entry): entry is readonly [string, RendererDraggableCapability] => Boolean(entry[1])
-		));
-	},
-	{ immediate: true }
-);
+const { capabilityFor } = useFrameCapabilities(props, 'draggable', blocks);
+const {
+	viewportSize,
+	getScrollWrapper,
+	syncViewportSize,
+	handleScaleUpdate
+} = useFrameZoom({
+	store: props.store,
+	root,
+	scroller,
+	canvas: () => artboard.value || null,
+	selected: () => root.value?.querySelector<HTMLElement>('.docs-renderer-selection--draggable.is-primary') || null
+});
 const selectedCapability = computed(() => props.store.selectedId
-	? capabilities.value.get(props.store.selectedId)
+	? capabilityFor(props.store.selectedId)
 	: undefined);
 const handles = computed(() => selectedCapability.value?.resizable === false
 	? []
@@ -332,17 +312,12 @@ const scaledStyle = computed<CSSProperties>(() => ({
 	width: `${(layout.value?.width || 1) * scale.value}px`,
 	height: `${(layout.value?.height || 1) * scale.value}px`
 }));
-const viewportStyle = computed<CSSProperties>(() => {
-	const pad = rulerPad.value;
-	const width = (layout.value?.width || 1) * scale.value;
-	const height = (layout.value?.height || 1) * scale.value;
-	return {
-		boxSizing: 'border-box',
-		width: `${Math.max(viewportSize.value.width, width + pad * 2)}px`,
-		height: `${height + pad * 2}px`,
-		padding: `${pad}px`
-	};
-});
+const viewportStyle = computed(() => frameViewportStyle(
+	viewportSize.value.width,
+	(layout.value?.width || 1) * scale.value,
+	(layout.value?.height || 1) * scale.value,
+	rulerPad.value
+));
 const artboardStyle = computed<CSSProperties>(() => ({
 	width: `${layout.value?.width || 1}px`,
 	height: `${layout.value?.height || 1}px`,
@@ -368,8 +343,12 @@ const toCanvasPoint = (event: Pick<PointerEvent | DragEvent | MouseEvent, 'clien
 	};
 };
 
+interface SnapTargets {
+	x: number[];
+	y: number[];
+}
 type Interaction
-	= | { type: 'move'; pointerId: number; start: Point; placements: Map<string, RendererPlacement> }
+	= | { type: 'move'; pointerId: number; start: Point; placements: Map<string, RendererPlacement>; snap: SnapTargets }
 		| { type: 'resize'; pointerId: number; handle: RendererResizeHandle; original: RendererPlacement }
 		| { type: 'rotate'; pointerId: number; original: RendererPlacement; center: Point; startAngle: number }
 		| { type: 'marquee'; pointerId: number; start: Point }
@@ -418,10 +397,33 @@ const resolveFrameNode = (id: string) => {
 	const group = findSelectionGroup(blocks.value, id);
 	return (group || props.store.getNode(id)) as RendererDraggableNode | undefined;
 };
+/**
+ * 拖动开始时收集一次对齐目标：用户辅助线、画板边与中线、其余节点的边与中线。
+ * 拖动过程中其余节点不动，目标不必每帧重建。
+ * @param excluded 正在拖动的节点。
+ * @returns 横纵两组吸附目标。
+ */
+const collectSnapTargets = (excluded: ReadonlySet<string>): SnapTargets => {
+	const x: number[] = [
+		...props.store.viewport.guideX,
+		...(layout.value ? [0, layout.value.width / 2, layout.value.width] : [])
+	];
+	const y: number[] = [
+		...props.store.viewport.guideY,
+		...(layout.value ? [0, layout.value.height / 2, layout.value.height] : [])
+	];
+	for (const node of blocks.value) {
+		if (excluded.has(node.id)) continue;
+		const { placement } = node;
+		x.push(placement.x, placement.x + placement.width / 2, placement.x + placement.width);
+		y.push(placement.y, placement.y + placement.height / 2, placement.y + placement.height);
+	}
+	return { x, y };
+};
 const handleMoveStart = (event: PointerEvent, id: string) => {
 	const node = resolveFrameNode(id);
 	if (event.button !== 0 || !node?.placement || node.locked) return;
-	const capability = capabilities.value.get(node.id);
+	const capability = capabilityFor(node.id);
 	if (!capability || capability.movable === false) return;
 	if (!props.store.selectedIds.includes(node.id)) props.store.select(node.id);
 	const placements = new Map<string, RendererPlacement>();
@@ -429,7 +431,13 @@ const handleMoveStart = (event: PointerEvent, id: string) => {
 		const current = props.store.getNode(nodeId) as RendererDraggableNode | undefined;
 		if (current?.placement) placements.set(nodeId, { ...current.placement });
 	});
-	interaction.value = { type: 'move', pointerId: event.pointerId, start: toCanvasPoint(event), placements };
+	interaction.value = {
+		type: 'move',
+		pointerId: event.pointerId,
+		start: toCanvasPoint(event),
+		placements,
+		snap: collectSnapTargets(new Set(placements.keys()))
+	};
 	capture(event);
 };
 const handleResizeStart = (event: PointerEvent, handle: RendererResizeHandle) => {
@@ -497,39 +505,19 @@ const removeGuide = (axis: 'x' | 'y', index: number) => {
 	props.store.updateViewport({ [key]: values });
 };
 
-const alignmentSnap = (placement: RendererPlacement, excluded: Set<string>) => {
-	guideX.value = [];
-	guideY.value = [];
-	if (!props.store.viewport.showGuides) return { dx: 0, dy: 0 };
-	const threshold = 5 / scale.value;
-	const targetsX: number[] = [
-		...props.store.viewport.guideX,
-		...(layout.value ? [0, layout.value.width / 2, layout.value.width] : [])
-	];
-	const targetsY: number[] = [
-		...props.store.viewport.guideY,
-		...(layout.value ? [0, layout.value.height / 2, layout.value.height] : [])
-	];
-	for (const node of blocks.value) {
-		if (excluded.has(node.id)) continue;
-		targetsX.push(
-			node.placement.x,
-			node.placement.x + node.placement.width / 2,
-			node.placement.x + node.placement.width
-		);
-		targetsY.push(
-			node.placement.y,
-			node.placement.y + node.placement.height / 2,
-			node.placement.y + node.placement.height
-		);
+const alignmentSnap = (placement: RendererPlacement, targets: SnapTargets) => {
+	if (!props.store.viewport.showGuides) {
+		if (guideX.value.length) guideX.value = [];
+		if (guideY.value.length) guideY.value = [];
+		return { dx: 0, dy: 0 };
 	}
-	const result = snapPlacementToGuides(placement, targetsX, targetsY, threshold);
+	const result = snapPlacementToGuides(placement, targets.x, targets.y, 5 / scale.value);
 	guideX.value = result.guideX;
 	guideY.value = result.guideY;
 	return { dx: result.dx, dy: result.dy };
 };
 const clampPlacement = (id: string, value: RendererPlacement) => {
-	const capability = capabilities.value.get(id);
+	const capability = capabilityFor(id);
 	if (capability?.containment === 'none' || !layout.value) return value;
 	return containRotatedPlacement(value, layout.value.width, layout.value.height);
 };
@@ -547,13 +535,13 @@ const handlePointerMove = (event: PointerEvent) => {
 				x: grid ? Math.round((primary.x + delta.x) / grid) * grid : primary.x + delta.x,
 				y: grid ? Math.round((primary.y + delta.y) / grid) * grid : primary.y + delta.y
 			};
-			const adjustment = alignmentSnap(candidate, new Set(active.placements.keys()));
+			const adjustment = alignmentSnap(candidate, active.snap);
 			delta.x = candidate.x - primary.x + adjustment.dx;
 			delta.y = candidate.y - primary.y + adjustment.dy;
 		}
 		if (layout.value) {
 			const contained = [...active.placements]
-				.filter(([id]) => capabilities.value.get(id)?.containment !== 'none')
+				.filter(([id]) => capabilityFor(id)?.containment !== 'none')
 				.map(([, placement]) => placement);
 			delta = containGroupTranslation(
 				contained,
@@ -562,13 +550,10 @@ const handlePointerMove = (event: PointerEvent) => {
 				layout.value.height
 			);
 		}
-		active.placements.forEach((original, id) => {
-			props.store.updatePlacement(id, {
-				...original,
-				x: original.x + delta.x,
-				y: original.y + delta.y
-			}, { history: false });
-		});
+		props.store.previewPlacements([...active.placements].map(([id, original]) => ({
+			id,
+			placement: { ...original, x: original.x + delta.x, y: original.y + delta.y }
+		})));
 	} else if (active.type === 'resize' && props.store.selectedId) {
 		const capability = selectedCapability.value;
 		const next = resizeRotatedPlacement(active.original, active.handle, point, {
@@ -610,9 +595,7 @@ const handlePointerUp = (event: PointerEvent) => {
 	if (!active || active.pointerId !== event.pointerId) return;
 	const cancelled = event.type === 'pointercancel';
 	if (cancelled && active.type === 'move') {
-		active.placements.forEach((placement, id) => {
-			props.store.updatePlacement(id, placement, { history: false });
-		});
+		props.store.previewPlacements([...active.placements].map(([id, placement]) => ({ id, placement })));
 	} else if (
 		cancelled
 		&& (active.type === 'resize' || active.type === 'rotate')
@@ -641,12 +624,6 @@ const handlePointerUp = (event: PointerEvent) => {
 	window.removeEventListener('pointercancel', handlePointerUp);
 };
 
-const getScrollWrapper = () => root.value?.querySelector<HTMLElement>('.vc-scroller') || null;
-const syncViewportSize = () => {
-	const wrapper = getScrollWrapper();
-	if (!wrapper) return;
-	viewportSize.value = { width: wrapper.clientWidth, height: wrapper.clientHeight };
-};
 const handleNativeScroll = (event: Event) => {
 	const target = event.target as HTMLElement;
 	props.store.updateViewport({
@@ -671,34 +648,9 @@ const fitScale = computed(() => {
 		Math.max(0.1, (viewportSize.value.height - pad) / layout.value.height)
 	);
 });
-let scaleGeneration = 0;
-const refreshScroller = async () => {
-	try {
-		await scroller.value?.refresh();
-	} catch {
-		// @deot/vc Scroller 在内容节点未就绪或已卸载时会读到 null.scrollHeight。
-	}
-};
-const handleScaleUpdate = async (value: number) => {
-	const active = ++scaleGeneration;
-	const wrapper = getScrollWrapper();
-	const selected = root.value?.querySelector<HTMLElement>(
-		'.docs-renderer-selection--draggable.is-primary'
-	) || null;
-	const anchor = captureZoomAnchor(wrapper, artboard.value || null, selected);
-	props.store.updateViewport({ scale: value });
-	await nextTick();
-	if (active !== scaleGeneration) return;
-	await refreshScroller();
-	await nextTick();
-	if (active === scaleGeneration) restoreZoomAnchor(wrapper, anchor);
-};
 const toggleViewport = (key: 'showGrid' | 'showRuler' | 'showGuides' | 'showThumbnail') => {
 	props.store.updateViewport({ [key]: !props.store.viewport[key] });
 };
-const isWidgetDrag = (event: DragEvent) => (
-	Array.from(event.dataTransfer?.types || []).includes(RENDERER_WIDGET_MIME)
-);
 const handleWidgetDragOver = (event: DragEvent) => {
 	if (!isWidgetDrag(event)) return;
 	const session = getWidgetDragSession();
@@ -719,182 +671,16 @@ const handleWidgetDragLeave = (event: DragEvent) => {
 };
 const handleWidgetDrop = (event: DragEvent) => {
 	dropGhost.value = undefined;
-	const source = event.dataTransfer?.getData(RENDERER_WIDGET_MIME);
-	if (!source) return;
-	try {
-		const payload = JSON.parse(source) as RendererCreateTarget;
-		emit('create', { ...payload, index: blocks.value.length, point: toCanvasPoint(event) });
-	} catch {
-		// 非 Renderer 拖拽数据交给浏览器处理。
-	}
+	const payload = parseWidgetDrop(event);
+	if (payload) emit('create', { ...payload, index: blocks.value.length, point: toCanvasPoint(event) });
 };
-const THUMBNAIL_W = 192;
-const THUMBNAIL_H = 108;
-const thumbnailShrink = computed(() => layout.value
-	? Math.max(layout.value.width / THUMBNAIL_W, layout.value.height / THUMBNAIL_H)
-	: 1);
-const thumbnailStyle = computed<CSSProperties>(() => ({
-	width: `${THUMBNAIL_W}px`,
-	height: `${THUMBNAIL_H}px`
-}));
-const thumbnailNodeStyle = (placement: RendererPlacement): CSSProperties => ({
-	left: `${placement.x / thumbnailShrink.value}px`,
-	top: `${placement.y / thumbnailShrink.value}px`,
-	width: `${placement.width / thumbnailShrink.value}px`,
-	height: `${placement.height / thumbnailShrink.value}px`
+const { handleContextMenu } = useFrameContextMenu({
+	store: props.store,
+	context: () => props.context,
+	t,
+	resolveNode: resolveFrameNode,
+	toCanvasPoint
 });
-const thumbnailVisibleStyle = computed<CSSProperties>(() => {
-	const shrink = thumbnailShrink.value;
-	const current = scale.value || 1;
-	const visibleW = Math.min((viewportSize.value.width || 0) / shrink / current, THUMBNAIL_W);
-	const visibleH = Math.min((viewportSize.value.height || 0) / shrink / current, THUMBNAIL_H);
-	const left = (props.store.viewport.scrollLeft || 0) / shrink / current;
-	const top = (props.store.viewport.scrollTop || 0) / shrink / current;
-	return {
-		width: `${visibleW}px`,
-		height: `${visibleH}px`,
-		left: `${left + visibleW > THUMBNAIL_W ? THUMBNAIL_W - visibleW : left}px`,
-		top: `${top + visibleH > THUMBNAIL_H ? THUMBNAIL_H - visibleH : top}px`
-	};
-});
-const handleThumbnailClick = (event: MouseEvent) => {
-	const wrapper = getScrollWrapper();
-	const thumbnail = event.currentTarget as HTMLElement;
-	if (!wrapper || !layout.value) return;
-	const rect = thumbnail.getBoundingClientRect();
-	const point = {
-		x: (event.clientX - rect.left) * thumbnailShrink.value,
-		y: (event.clientY - rect.top) * thumbnailShrink.value
-	};
-	wrapper.scrollTo({
-		left: point.x * scale.value - wrapper.clientWidth / 2,
-		top: point.y * scale.value - wrapper.clientHeight / 2,
-		behavior: 'smooth'
-	});
-};
-let thumbnailLast = { x: 0, y: 0 };
-const handleThumbnailPan = (event: MouseEvent) => {
-	const wrapper = getScrollWrapper();
-	if (!wrapper) return;
-	const shrink = thumbnailShrink.value;
-	const x = wrapper.scrollLeft + (event.clientX - thumbnailLast.x) * shrink * scale.value;
-	const y = wrapper.scrollTop + (event.clientY - thumbnailLast.y) * shrink * scale.value;
-	thumbnailLast = { x: event.clientX, y: event.clientY };
-	const maxX = Math.max(0, wrapper.scrollWidth - wrapper.clientWidth);
-	const maxY = Math.max(0, wrapper.scrollHeight - wrapper.clientHeight);
-	wrapper.scrollLeft = Math.min(maxX, Math.max(0, x));
-	wrapper.scrollTop = Math.min(maxY, Math.max(0, y));
-};
-const stopThumbnailPan = () => {
-	window.removeEventListener('mousemove', handleThumbnailPan);
-	window.removeEventListener('mouseup', stopThumbnailPan);
-};
-const handleThumbnailVisibleDown = (event: MouseEvent) => {
-	thumbnailLast = { x: event.clientX, y: event.clientY };
-	window.addEventListener('mousemove', handleThumbnailPan);
-	window.addEventListener('mouseup', stopThumbnailPan);
-};
-let rightMenu: ReturnType<typeof createRightMenuPortal> | undefined;
-let rightMenuLeaf: { destroy?: () => void } | undefined;
-const menuItemsFor = (node: RendererDraggableNode | null): RendererRightMenuAction[] => {
-	const paste = props.store.hasClipboard ? [RENDERER_RIGHT_MENU.PASTE] as const : [];
-	if (!node) return [...paste];
-	if (isRendererSelectionModule(node.module.type)) {
-		return [
-			RENDERER_RIGHT_MENU.TOP,
-			RENDERER_RIGHT_MENU.BOTTOM,
-			RENDERER_RIGHT_MENU.DELETE,
-			RENDERER_RIGHT_MENU.SELECTION,
-			RENDERER_RIGHT_MENU.LOCK,
-			RENDERER_RIGHT_MENU.COPY,
-			...paste
-		];
-	}
-	return [
-		RENDERER_RIGHT_MENU.TOP,
-		RENDERER_RIGHT_MENU.BOTTOM,
-		RENDERER_RIGHT_MENU.UP,
-		RENDERER_RIGHT_MENU.DOWN,
-		RENDERER_RIGHT_MENU.DELETE,
-		RENDERER_RIGHT_MENU.LOCK,
-		RENDERER_RIGHT_MENU.COPY,
-		...paste
-	];
-};
-const applyRightMenu = (action: RendererRightMenuAction, node: RendererDraggableNode | undefined, event: MouseEvent) => {
-	if (action === RENDERER_RIGHT_MENU.PASTE) {
-		props.store.pasteClipboard(toCanvasPoint(event));
-		return;
-	}
-	if (!node) return;
-	if (action === RENDERER_RIGHT_MENU.COPY) {
-		props.store.select(node.id);
-		props.store.copySelection();
-		return;
-	}
-	if (action === RENDERER_RIGHT_MENU.DELETE) {
-		props.store.removeNode(node.id);
-		return;
-	}
-	if (action === RENDERER_RIGHT_MENU.SELECTION) {
-		props.store.ungroupNode(node.id);
-		return;
-	}
-	if (action === RENDERER_RIGHT_MENU.LOCK) {
-		props.store.setLocked(node.id, !node.locked);
-		return;
-	}
-	const moved = props.store.applyLayer(node.id, (
-		action === RENDERER_RIGHT_MENU.TOP
-			? 'top'
-			: action === RENDERER_RIGHT_MENU.BOTTOM
-				? 'bottom'
-				: action === RENDERER_RIGHT_MENU.UP
-					? 'up'
-					: 'down'
-	));
-	if (!moved && (action === RENDERER_RIGHT_MENU.TOP || action === RENDERER_RIGHT_MENU.BOTTOM)) {
-		Message.warning(action === RENDERER_RIGHT_MENU.TOP
-			? t('renderer.canvas.alreadyTop')
-			: t('renderer.canvas.alreadyBottom'));
-	}
-};
-const nodeFromContextMenu = (event: MouseEvent, nodeId?: string) => {
-	if (nodeId) return resolveFrameNode(nodeId);
-	const element = event.target;
-	if (!(element instanceof Element)) return undefined;
-	const nodeElement = element.closest<HTMLElement>('[data-renderer-node-id]');
-	return nodeElement?.dataset.rendererNodeId
-		? resolveFrameNode(nodeElement.dataset.rendererNodeId)
-		: undefined;
-};
-const handleContextMenu = async (event: MouseEvent, nodeId?: string) => {
-	const node = nodeFromContextMenu(event, nodeId);
-	if (node) props.store.select(node.id);
-	else if (!props.store.hasClipboard) return;
-	const items = menuItemsFor(node || null);
-	if (!items.length) return;
-	rightMenu ||= createRightMenuPortal();
-	try {
-		const leaf = rightMenu.popup({
-			event,
-			items,
-			locked: Boolean(node?.locked),
-			locale: props.context.locale,
-			theme: props.context.theme
-		}, {
-			el: document.body,
-			fragment: true,
-			leaveDelay: 0
-		});
-		rightMenuLeaf = leaf;
-		applyRightMenu(await leaf as RendererRightMenuAction, node, event);
-	} catch {
-		// 点空白关闭菜单不属于编辑错误。
-	} finally {
-		rightMenuLeaf = undefined;
-	}
-};
 let fitFrame = 0;
 onMounted(() => {
 	window.addEventListener('resize', syncViewportSize);
@@ -917,174 +703,16 @@ watch(
 );
 onBeforeUnmount(() => {
 	if (fitFrame) cancelAnimationFrame(fitFrame);
-	capabilityGeneration += 1;
-	scaleGeneration += 1;
-	rightMenuLeaf?.destroy?.();
 	window.removeEventListener('resize', syncViewportSize);
 	window.removeEventListener('pointermove', handlePointerMove);
 	window.removeEventListener('pointerup', handlePointerUp);
 	window.removeEventListener('pointercancel', handlePointerUp);
-	stopThumbnailPan();
 	scrollTarget?.removeEventListener('scroll', handleNativeScroll);
 });
 </script>
 <style lang="scss">
 @use '../../../node_modules/@deot/docs-theme/src/functions' as *;
-
-.docs-renderer-frame {
-	position: relative;
-	display: grid;
-	grid-template-rows: minmax(0, 1fr) 40px;
-	height: 100%;
-	min-width: 0;
-	min-height: 0;
-	overflow: hidden;
-
-	> .vc-scroller {
-		width: 100%;
-		height: 100%;
-		min-width: 0;
-		min-height: 0;
-	}
-
-	&__inner {
-		position: relative;
-		display: flex;
-		min-width: 0;
-		min-height: 0;
-		overflow: hidden;
-		background: varfix(background-color-lighter);
-		border-left: 1px solid varfix(border-color);
-		flex: 1;
-		flex-direction: column;
-
-		&.is-hide-ruler {
-			border-left: 0;
-		}
-	}
-
-	&__viewport {
-		min-width: 100%;
-		min-height: 100%;
-		padding: 48px;
-		box-sizing: border-box;
-
-		&--draggable {
-			min-width: 100%;
-			min-height: 0;
-			padding: 0;
-			box-sizing: border-box;
-		}
-	}
-
-	&__canvas,
-	&__artboard {
-		position: relative;
-		box-sizing: border-box;
-	}
-
-	&__canvas {
-		margin: 0;
-		overflow: visible;
-		border: 1px solid color-mix(in srgb, varfix(border-color) 72%, transparent);
-		box-shadow:
-			0 1px 2px varfix(color-shadow-fixed),
-			0 10px 30px varfix(color-shadow-fixed);
-	}
-
-	&__artboard {
-		margin: 0;
-		overflow: visible;
-		border: 1px solid varfix(border-color);
-		transform-origin: top left;
-	}
-
-	&__item {
-		position: relative;
-		display: block;
-		width: 100%;
-		max-width: var(--docs-renderer-content-width, 100%);
-		margin-inline: auto;
-		isolation: isolate;
-		box-sizing: border-box;
-		user-select: none;
-
-		&.is-full-width {
-			width: 100%;
-			max-width: none;
-			margin-inline: 0;
-		}
-
-		&.is-selected {
-			z-index: 2;
-		}
-
-		&.is-dragging {
-			opacity: 0;
-		}
-
-		&-body {
-			display: block;
-			width: 100%;
-			min-height: 3px;
-		}
-
-		.docs-renderer-node {
-			width: 100%;
-			box-sizing: border-box;
-		}
-	}
-
-	&__list {
-		display: block;
-	}
-
-	&__drop-slot {
-		display: flex;
-		height: 55px;
-		margin: 4px 0;
-		color: varfix(color-primary);
-		pointer-events: none;
-		background: color-mix(in srgb, varfix(color-primary) 12%, varfix(background-color-lightest));
-		border: 1px dotted varfix(color-primary);
-		box-sizing: border-box;
-		align-items: center;
-		justify-content: center;
-	}
-
-	&__drop-indicator {
-		position: relative;
-		z-index: 20;
-		height: 2px;
-		margin: -1px 0;
-		background: varfix(color-primary);
-		box-shadow: 0 0 0 1px varfix(background-color-lightest);
-	}
-
-	&__empty {
-		display: grid;
-		min-height: 300px;
-		color: varfix(foreground-color-light);
-		border: 1px dashed varfix(border-color);
-		place-items: center;
-	}
-
-	&__controls {
-		display: flex;
-		gap: 4px;
-		font-size: 12px;
-		align-items: center;
-	}
-
-	&__scaled {
-		position: relative;
-		flex: none;
-
-		&--sortable {
-			margin-inline: auto;
-		}
-	}
-}
+@use '../shared/frame';
 
 .docs-renderer-overlay {
 	position: absolute;
@@ -1094,46 +722,6 @@ onBeforeUnmount(() => {
 }
 
 .docs-renderer-selection {
-	pointer-events: auto;
-	border: 1px dotted varfix(color-primary);
-	box-sizing: border-box;
-
-	&--sortable {
-		position: absolute;
-		z-index: 10;
-		inset: 0;
-		pointer-events: none;
-	}
-
-	&--draggable {
-		position: absolute;
-		cursor: move;
-
-		&.is-locked {
-			cursor: not-allowed;
-		}
-	}
-
-	&__delete {
-		position: absolute;
-		top: 0;
-		right: 0;
-		z-index: 300;
-		width: 20px;
-		height: 20px;
-		padding: 0;
-		font-size: 12px;
-		line-height: 20px;
-		color: #fff;
-		text-align: center;
-		pointer-events: auto;
-		cursor: pointer;
-		background: varfix(color-primary);
-		border: 0;
-		border-radius: 0;
-		box-sizing: border-box;
-	}
-
 	&__rotate,
 	&__handle {
 		position: absolute;
@@ -1326,84 +914,6 @@ onBeforeUnmount(() => {
 		&.is-90 { transform: translate(-50%, -50%) rotate(90deg); }
 
 		&.is-135 { transform: translate(-50%, -50%) rotate(135deg); }
-	}
-}
-
-.docs-renderer-thumbnail {
-	position: absolute;
-	right: 10px;
-	bottom: 50px;
-	z-index: 30;
-	cursor: pointer;
-	background: varfix(background-color-lightest);
-	border: 1px solid varfix(color-primary);
-
-	&__canvas {
-		position: relative;
-		overflow: hidden;
-		background: varfix(background-color-lightest);
-	}
-
-	&__node {
-		position: absolute;
-		background: varfix(background-color-lighter);
-	}
-
-	&__visible {
-		position: absolute;
-		z-index: 2;
-		cursor: move;
-		background: color-mix(in srgb, varfix(foreground-color-dark) 50%, transparent);
-		border: 1px solid varfix(border-color);
-		box-sizing: border-box;
-	}
-}
-
-.docs-renderer-layers {
-	position: absolute;
-	top: 52px;
-	left: 12px;
-	z-index: 8;
-	display: grid;
-	grid-template-rows: auto minmax(0, 1fr);
-	gap: 6px;
-	width: 180px;
-	max-height: calc(100% - 112px);
-	padding: 12px;
-	overflow: hidden;
-	background: color-mix(in srgb, varfix(background-color-lightest) 94%, transparent);
-	border: 1px solid varfix(border-color);
-	border-radius: 8px;
-	box-shadow: 0 8px 24px varfix(color-shadow-fixed);
-
-	&__list {
-		display: grid;
-		gap: 2px;
-	}
-
-	&__item {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) 24px 24px;
-		gap: 2px;
-		align-items: center;
-		border-radius: 5px;
-
-		&.is-selected {
-			background: varfix(background-color-primary-light);
-		}
-
-		> button:first-child {
-			padding: 6px 8px;
-			overflow: hidden;
-			font: inherit;
-			color: varfix(foreground-color-dark);
-			text-align: left;
-			text-overflow: ellipsis;
-			white-space: nowrap;
-			cursor: pointer;
-			background: none;
-			border: 0;
-		}
 	}
 }
 </style>

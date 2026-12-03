@@ -16,9 +16,15 @@ export class HistoryStack {
 	private entries: HistoryEntry[] = [];
 	private cursor = 0;
 	private limit: number;
+	private onChange?: () => void;
 
-	constructor(limit = 100) {
+	/**
+	 * @param limit 最多保留的历史条数。
+	 * @param onChange 每次执行、撤销或重做实际改动文档后调用。
+	 */
+	constructor(limit = 100, onChange?: () => void) {
 		this.limit = Math.max(1, limit);
+		this.onChange = onChange;
 	}
 
 	get canUndo() {
@@ -56,17 +62,20 @@ export class HistoryStack {
 		const value = { ...entry, createdAt: Date.now() };
 		value.redo();
 		this.push(value);
+		this.onChange?.();
 	}
 
 	undo() {
 		if (!this.canUndo) return;
 		this.cursor -= 1;
 		this.entries[this.cursor].undo();
+		this.onChange?.();
 	}
 
 	redo() {
 		if (!this.canRedo) return;
 		this.entries[this.cursor].redo();
 		this.cursor += 1;
+		this.onChange?.();
 	}
 }

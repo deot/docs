@@ -320,4 +320,76 @@ describe('RendererStore', () => {
 		grouped.applyMarquee({ left: 0, top: 0, right: 400, bottom: 300 });
 		expect(grouped.document.blocks.some(node => node.module.type === 'selection')).toBe(true);
 	});
+
+	it('advances the document version once per real change', () => {
+		const store = new RendererStore(draggable());
+		expect(store.version).toBe(0);
+		store.updateProps('a', { text: 'A' });
+		expect(store.version).toBe(0);
+		store.updateProps('a', { text: 'B' });
+		expect(store.version).toBe(1);
+		expect(store.transientChange).toBe(false);
+		store.undo();
+		expect(store.version).toBe(2);
+		store.redo();
+		expect(store.version).toBe(3);
+		store.undo();
+		store.undo();
+		expect(store.version).toBe(4);
+
+		const placement = { x: 30, y: 40, width: 100, height: 80, rotate: 0, zIndex: 1 };
+		store.updatePlacement('a', placement, { history: false });
+		expect(store.version).toBe(5);
+		expect(store.transientChange).toBe(true);
+		store.updatePlacement('a', { ...placement }, { history: false });
+		expect(store.version).toBe(5);
+		store.commitPlacement('a', { ...placement, x: 10, y: 20 }, placement);
+		expect(store.version).toBe(6);
+		expect(store.transientChange).toBe(false);
+
+		store.updateLayout({ mode: 'draggable', width: 1200, height: 600, background: '#fff' }, { history: false });
+		expect(store.version).toBe(7);
+		expect(store.transientChange).toBe(true);
+		store.resetExternal(draggable());
+		expect(store.version).toBe(8);
+		expect(store.transientChange).toBe(false);
+
+		store.select('a');
+		store.updateViewport({ scale: 2 });
+		expect(store.version).toBe(8);
+
+		const list = new RendererStore(sortable());
+		list.insertNode(1, { id: 'b', module: { type: 'text', version: 1, props: {} }, appearance });
+		list.moveNode('b', 0, { history: false });
+		expect(list.version).toBe(2);
+		expect(list.transientChange).toBe(true);
+	});
+
+	it('previews several placements as one transient update', () => {
+		const document = draggable();
+		document.blocks.push({
+			id: 'b',
+			module: { type: 'text', version: 1, props: { text: 'B' } },
+			placement: { x: 200, y: 200, width: 50, height: 50, rotate: 0, zIndex: 2 }
+		});
+		const store = new RendererStore(document);
+		store.previewPlacements([
+			{ id: 'a', placement: { x: 15, y: 25, width: 100, height: 80, rotate: 0, zIndex: 1 } },
+			{ id: 'b', placement: { x: 205, y: 205, width: 50, height: 50, rotate: 0, zIndex: 2 } },
+			{ id: 'missing', placement: { x: 0, y: 0, width: 1, height: 1, rotate: 0, zIndex: 0 } }
+		]);
+		expect(store.version).toBe(1);
+		expect(store.transientChange).toBe(true);
+		expect(store.getNode('a')?.placement).toEqual(expect.objectContaining({ x: 15, y: 25 }));
+		expect(store.getNode('b')?.placement).toEqual(expect.objectContaining({ x: 205, y: 205 }));
+		expect(store.canUndo).toBe(false);
+		store.previewPlacements([
+			{ id: 'a', placement: { x: 15, y: 25, width: 100, height: 80, rotate: 0, zIndex: 1 } }
+		]);
+		expect(store.version).toBe(1);
+		store.previewPlacements([
+			{ id: 'a', placement: { x: 15, y: 25, width: 100, height: 80, rotate: 0, zIndex: 1, borderRadius: 4 } }
+		]);
+		expect(store.version).toBe(2);
+	});
 });

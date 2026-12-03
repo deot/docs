@@ -639,6 +639,56 @@ describe('renderer frame interactions', () => {
 		wrapper.unmount();
 	});
 
+	it('moves a grouped selection with one store update per pointer move', async () => {
+		const store = new RendererStore(draggable());
+		store.createSelectionFromIds(['a', 'b']);
+		const groupId = store.selectedId!;
+		const wrapper = mount(DraggableFrame, {
+			props: {
+				store,
+				catalog: createRendererModuleCatalog(BuiltinModules),
+				context: context('draggable')
+			}
+		});
+		await flushPromises();
+		store.updateViewport({ scale: 1, showGuides: false });
+		await nextTick();
+		setRect(wrapper.get('.docs-renderer-frame__artboard').element, rect(0, 0, 1200, 800));
+		const single = vi.spyOn(store, 'updatePlacement');
+		const batch = vi.spyOn(store, 'previewPlacements');
+		const groupBefore = { ...store.getNode(groupId)!.placement! };
+		const groupOverlay = () => wrapper.get(`.docs-renderer-selection--draggable[data-renderer-node-id="${groupId}"]`).element;
+
+		pointer(groupOverlay(), 'pointerdown', { clientX: 20, clientY: 30 });
+		const start = store.version;
+		pointer(window, 'pointermove', { clientX: 37, clientY: 41 });
+		expect(store.version).toBe(start + 1);
+		pointer(window, 'pointermove', { clientX: 53, clientY: 67 });
+		expect(store.version).toBe(start + 2);
+		pointer(window, 'pointermove', { clientX: 71, clientY: 89 });
+		expect(store.version).toBe(start + 3);
+		expect(batch).toHaveBeenCalledTimes(3);
+		expect(batch.mock.calls[0][0].map(item => item.id).sort()).toEqual(['a', 'b', groupId].sort());
+		expect(single).not.toHaveBeenCalled();
+		pointer(window, 'pointerup', { clientX: 71, clientY: 89 });
+		expect(store.transientChange).toBe(false);
+		const moved = store.getNode(groupId)!.placement!;
+		const dx = moved.x - groupBefore.x;
+		const dy = moved.y - groupBefore.y;
+		expect(dx).not.toBe(0);
+		expect(store.getNode('a')?.placement).toEqual(expect.objectContaining({ x: 10 + dx, y: 20 + dy }));
+		expect(store.getNode('b')?.placement).toEqual(expect.objectContaining({ x: 240 + dx, y: 180 + dy }));
+		store.undo();
+		expect(store.getNode('a')?.placement).toEqual(expect.objectContaining({ x: 10, y: 20 }));
+
+		pointer(groupOverlay(), 'pointerdown', { clientX: 20, clientY: 30 });
+		pointer(window, 'pointermove', { clientX: 90, clientY: 90 });
+		pointer(window, 'pointercancel', { clientX: 90, clientY: 90 });
+		expect(store.getNode('a')?.placement).toEqual(expect.objectContaining({ x: 10, y: 20 }));
+		expect(single).not.toHaveBeenCalled();
+		wrapper.unmount();
+	});
+
 	it('uses the thumbnail to navigate the Scroller viewport', async () => {
 		const store = new RendererStore(draggable());
 		const wrapper = mount(DraggableFrame, {

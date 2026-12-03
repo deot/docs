@@ -19,6 +19,17 @@ const sameValue = (left: unknown, right: unknown) => (
 	JSON.stringify(left) === JSON.stringify(right)
 );
 
+/**
+ * 摆放只含数字字段，拖拽热路径用浅比较代替 JSON 序列化。
+ * @param left 当前摆放。
+ * @param right 目标摆放。
+ * @returns 两者字段完全一致。
+ */
+const samePlacement = (left: RendererPlacement, right: RendererPlacement) => {
+	const keys = Object.keys(left) as Array<keyof RendererPlacement>;
+	return keys.length === Object.keys(right).length && keys.every(key => left[key] === right[key]);
+};
+
 export interface DocumentCommandHost {
 	get document(): WritableRendererDocument;
 	set document(value: WritableRendererDocument);
@@ -27,6 +38,10 @@ export interface DocumentCommandHost {
 	 * Combo 当前选区。命令在改文档后同步维护选中 id。
 	 */
 	selection: SelectionSession;
+	/**
+	 * 不经过历史栈的直接改动（拖拽中的临时状态）后调用，用于推进文档版本。
+	 */
+	touch: () => void;
 }
 
 /**
@@ -95,6 +110,7 @@ export const createDocumentCommands = (host: DocumentCommandHost) => {
 		if (before === after) return;
 		if (options.history === false) {
 			applyMove(id, after);
+			host.touch();
 			return;
 		}
 		host.history.execute({
@@ -157,9 +173,10 @@ export const createDocumentCommands = (host: DocumentCommandHost) => {
 		options: { history?: boolean } = {}
 	) => {
 		const node = getDraggableNode(id);
-		if (!node || sameValue(node.placement, value)) return;
+		if (!node || samePlacement(node.placement, value)) return;
 		if (options.history === false) {
 			node.placement = cloneRendererValue(value);
+			host.touch();
 			return;
 		}
 		const before = cloneRendererValue(node.placement);
@@ -173,6 +190,21 @@ export const createDocumentCommands = (host: DocumentCommandHost) => {
 			redo: () => apply(after),
 			undo: () => apply(before)
 		});
+	};
+
+	/**
+	 * 拖拽中的批量临时摆放：多个节点一次写入、只推进一次版本，不进历史栈。
+	 * @param values 节点 id 与目标摆放。
+	 */
+	const previewPlacements = (values: ReadonlyArray<{ id: string; placement: RendererPlacement }>) => {
+		let changed = false;
+		values.forEach(({ id, placement }) => {
+			const node = getDraggableNode(id);
+			if (!node || samePlacement(node.placement, placement)) return;
+			node.placement = { ...placement };
+			changed = true;
+		});
+		if (changed) host.touch();
 	};
 
 	const commitPlacements = (
@@ -196,6 +228,7 @@ export const createDocumentCommands = (host: DocumentCommandHost) => {
 		if (sameValue(host.document.layout, value)) return;
 		if (options.history === false) {
 			host.document.layout = cloneRendererValue(value);
+			host.touch();
 			return;
 		}
 		const before = cloneRendererValue(host.document.layout);
@@ -290,6 +323,7 @@ export const createDocumentCommands = (host: DocumentCommandHost) => {
 		updateProps,
 		updateAppearance,
 		updatePlacement,
+		previewPlacements,
 		commitPlacements,
 		updateLayout,
 		commitLayout,

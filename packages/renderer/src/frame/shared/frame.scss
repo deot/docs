@@ -1,0 +1,199 @@
+@use '../../../node_modules/@deot/docs-theme/src/functions' as *;
+
+// 两种 Frame 共用的骨架样式。自由画布独有的手柄、旋转、框选等规则留在 draggable。
+.docs-renderer-frame {
+	position: relative;
+	display: grid;
+	grid-template-rows: minmax(0, 1fr) 40px;
+	height: 100%;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+
+	> .vc-scroller {
+		width: 100%;
+		height: 100%;
+		min-width: 0;
+		min-height: 0;
+	}
+
+	&__inner {
+		position: relative;
+		display: flex;
+		min-width: 0;
+		min-height: 0;
+		overflow: hidden;
+		background: varfix(background-color-lighter);
+		border-left: 1px solid varfix(border-color);
+		flex: 1;
+		flex-direction: column;
+
+		&.is-hide-ruler {
+			border-left: 0;
+		}
+	}
+
+	&__viewport {
+		min-width: 100%;
+		min-height: 100%;
+		padding: 48px;
+		box-sizing: border-box;
+
+		&--draggable {
+			min-width: 100%;
+			min-height: 0;
+			padding: 0;
+			box-sizing: border-box;
+		}
+	}
+
+	&__canvas,
+	&__artboard {
+		position: relative;
+		box-sizing: border-box;
+	}
+
+	&__canvas {
+		margin: 0;
+		overflow: visible;
+		border: 1px solid color-mix(in srgb, varfix(border-color) 72%, transparent);
+		box-shadow:
+			0 1px 2px varfix(color-shadow-fixed),
+			0 10px 30px varfix(color-shadow-fixed);
+	}
+
+	&__artboard {
+		margin: 0;
+		overflow: visible;
+		border: 1px solid varfix(border-color);
+		transform-origin: top left;
+	}
+
+	&__item {
+		position: relative;
+		display: block;
+		width: 100%;
+		max-width: var(--docs-renderer-content-width, 100%);
+		margin-inline: auto;
+		isolation: isolate;
+		box-sizing: border-box;
+		user-select: none;
+
+		&.is-full-width {
+			width: 100%;
+			max-width: none;
+			margin-inline: 0;
+		}
+
+		&.is-selected {
+			z-index: 2;
+		}
+
+		&.is-dragging {
+			opacity: 0;
+		}
+
+		&-body {
+			display: block;
+			width: 100%;
+			min-height: 3px;
+		}
+
+		.docs-renderer-node {
+			width: 100%;
+			box-sizing: border-box;
+		}
+	}
+
+	&__list {
+		display: flow-root;
+	}
+
+	&__drop-slot {
+		display: flex;
+		height: 55px;
+		margin: 4px 0;
+		color: varfix(color-primary);
+		pointer-events: none;
+		background: color-mix(in srgb, varfix(color-primary) 12%, varfix(background-color-lightest));
+		border: 1px dotted varfix(color-primary);
+		box-sizing: border-box;
+		align-items: center;
+		justify-content: center;
+	}
+
+	&__drop-indicator {
+		position: relative;
+		z-index: 20;
+		height: 2px;
+		margin: -1px 0;
+		background: varfix(color-primary);
+		box-shadow: 0 0 0 1px varfix(background-color-lightest);
+	}
+
+	&__empty {
+		display: grid;
+		min-height: 300px;
+		color: varfix(foreground-color-light);
+		border: 1px dashed varfix(border-color);
+		place-items: center;
+	}
+
+	&__controls {
+		display: flex;
+		gap: 4px;
+		font-size: 12px;
+		align-items: center;
+	}
+
+	&__scaled {
+		position: relative;
+		flex: none;
+
+		&--sortable {
+			margin-inline: auto;
+		}
+	}
+}
+
+.docs-renderer-selection {
+	pointer-events: auto;
+	border: 1px dotted varfix(color-primary);
+	box-sizing: border-box;
+
+	&--sortable {
+		position: absolute;
+		z-index: 10;
+		inset: 0;
+		pointer-events: none;
+	}
+
+	&--draggable {
+		position: absolute;
+		cursor: move;
+
+		&.is-locked {
+			cursor: not-allowed;
+		}
+	}
+
+	&__delete {
+		position: absolute;
+		top: 0;
+		right: 0;
+		z-index: 300;
+		width: 20px;
+		height: 20px;
+		padding: 0;
+		font-size: 12px;
+		line-height: 20px;
+		color: #fff;
+		text-align: center;
+		pointer-events: auto;
+		cursor: pointer;
+		background: varfix(color-primary);
+		border: 0;
+		border-radius: 0;
+		box-sizing: border-box;
+	}
+}

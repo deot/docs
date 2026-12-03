@@ -80,6 +80,7 @@ import {
 	onBeforeUnmount,
 	onMounted,
 	ref,
+	toRaw,
 	watch
 } from 'vue';
 import { Button, Message, Portal } from '@deot/vc';
@@ -197,8 +198,17 @@ const signatureOf = (value: unknown) => {
 		return null;
 	}
 };
-let externalSignature = signatureOf(props.modelValue);
+/**
+ * 最近一次向外 emit 的文档对象。父级 v-model 回传同一个对象（或其响应式代理）
+ * 时直接跳过，不再序列化比较，也不重新校验。
+ */
+let lastEmitted: RendererDocument | null = null;
+/**
+ * 由外部同步（modelValue、清草稿）产生的 Store 版本，不需要再 emit 回去。
+ */
+let syncedVersion = store.version;
 watch(() => props.modelValue, (value) => {
+	if (value && toRaw(value) === lastEmitted) return;
 	const nextSignature = signatureOf(value);
 	if (nextSignature === null) {
 		emit('error', [{
@@ -209,24 +219,29 @@ watch(() => props.modelValue, (value) => {
 		}]);
 		return;
 	}
-	if (!value || nextSignature === JSON.stringify(store.document)) {
-		externalSignature = nextSignature;
-		return;
-	}
+	if (!value || nextSignature === JSON.stringify(store.document)) return;
 	const result = validateRendererDocument(value);
 	if (!result.document) {
 		emit('error', result.issues);
 		return;
 	}
-	externalSignature = nextSignature;
 	store.resetExternal(result.document);
+	syncedVersion = store.version;
 	sourceDocument = cloneRendererValue(result.document) as RendererDocument;
-}, { deep: true });
-watch(() => store.document, (value) => {
-	const signature = JSON.stringify(value);
-	if (signature === externalSignature) return;
-	const document = cloneRendererValue(value) as RendererDocument;
-	externalSignature = signature;
+});
+
+let emitFrame = 0;
+const cancelEmitFrame = () => {
+	if (!emitFrame) return;
+	cancelAnimationFrame(emitFrame);
+	emitFrame = 0;
+};
+const emitDocument = () => {
+	cancelEmitFrame();
+	if (store.version === syncedVersion) return;
+	syncedVersion = store.version;
+	const document = cloneRendererValue(store.document) as RendererDocument;
+	lastEmitted = document;
 	emit('update:modelValue', document);
 	emit('change', document);
 	const draftKey = props.draftKey;
@@ -242,7 +257,18 @@ watch(() => store.document, (value) => {
 			});
 		}, 500);
 	}
-}, { deep: true });
+};
+// 拖拽中的临时改动每帧最多 emit 一次；提交、撤销等普通改动立即 emit。
+watch(() => store.version, () => {
+	if (!store.transientChange || typeof requestAnimationFrame === 'undefined') {
+		emitDocument();
+		return;
+	}
+	emitFrame ||= requestAnimationFrame(() => {
+		emitFrame = 0;
+		emitDocument();
+	});
+});
 
 const handleStagePointerDown = (event: PointerEvent) => {
 	deactivateRendererSelection(store, event);
@@ -480,7 +506,9 @@ const clearDraft = async () => {
 	try {
 		await draftCache.remove(props.draftKey);
 		store.resetExternal(restore);
-		externalSignature = signatureOf(restore);
+		cancelEmitFrame();
+		syncedVersion = store.version;
+		lastEmitted = restore;
 		emit('update:modelValue', restore);
 		emit('change', restore);
 		await nextTick();
@@ -513,6 +541,7 @@ onMounted(async () => {
 });
 onBeforeUnmount(() => {
 	cancelDraftWrite();
+	cancelEmitFrame();
 	activePortals.forEach(leaf => leaf.destroy());
 	activePortals.clear();
 });
