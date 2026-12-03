@@ -20,14 +20,16 @@
     "@deot/docs-locale": "^1.2.14",
     "@deot/docs-theme": "^1.2.14",
     "@deot/helper": "^1.1.24",
+    "@deot/helper-cache": "^1.1.11",
+    "@deot/helper-resize": "^1.1.6",
     "markdown-it": "^15.0.2"
   },
   "peerDependencies": {
-    "@deot/vc": "^1.2.7",
+    "@deot/vc": "^1.2.10",
     "vue": "^3.5.39"
   },
   "devDependencies": {
-    "@deot/vc": "^1.2.7",
+    "@deot/vc": "^1.2.10",
     "fake-indexeddb": "^6.2.5",
     "vue": "^3.5.43"
   }

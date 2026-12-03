@@ -20,12 +20,9 @@
   },
   "dependencies": {
     "@deot/dev-shared": "^2.9.14",
-    "autoprefixer": "^10.6.1",
-    "cssnano": "^9.4.0",
-    "ejs": "^7.0.1",
+    "@vitejs/plugin-vue": "^6.0.9",
+    "@vitejs/plugin-vue-jsx": "^5.1.6",
     "fs-extra": "^11.4.1",
-    "inquirer": "^14.2.3",
-    "lodash-es": "^4.18.1",
     "sass": "^1.105.1",
     "vite": "^8.3.4"
   },
