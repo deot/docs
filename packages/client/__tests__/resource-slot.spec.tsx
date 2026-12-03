@@ -116,6 +116,9 @@ vi.mock('@deot/docs-markdown', async () => ({
 				<a class="external-link" href="https://example.com/docs">External</a>
 				<a class="unknown-link" href="../unknown/README.md">Unknown</a>
 				<a class="invalid-link" href="../invalid/README.md">Invalid</a>
+				<a class="toggle-link" href="../toggle/README.md">Toggle</a>
+				<a class="self-link" href="https://example.org/self" target="_self" rel="me">Self</a>
+				<a class="mail-link" href="mailto:docs@example.com">Mail</a>
 			</div>
 		)
 	})
@@ -430,6 +433,46 @@ describe('ResourceSlot', () => {
 		route.path = '/en-US/index';
 		await vi.waitFor(() => expect(wrapper.find('.readme-link').attributes('href'))
 			.toBe('/docs/en-US/dever?tab=api#rules'));
+	});
+
+	it('opens external Markdown links in a new tab and undoes it when a link becomes internal', async () => {
+		load.mockResolvedValue({ content: '# Links' });
+		window.$docs.resolve = {
+			markdown: () => 'packages/index/README.md',
+			link: ({ href, lang }: { href: string; lang: string }) => {
+				if (href === '../toggle/README.md') return lang === 'zh-CN' ? 'https://github.com/deot/docs' : `/${lang}/cli`;
+				return undefined;
+			}
+		};
+		const wrapper = mount(ResourceSlot, { props: { name: 'content' } });
+		const attrs = (selector: string) => {
+			const { target, rel } = wrapper.find(selector).element as HTMLAnchorElement;
+			return [target, rel, wrapper.find(selector).attributes('data-docs-external')];
+		};
+		await vi.waitFor(() => expect(wrapper.find('.toggle-link').attributes('href')).toBe('https://github.com/deot/docs'));
+		// Resolver 改写成外链、原本就是外链，都在新标签页打开并隔离 opener。
+		expect(attrs('.toggle-link')).toEqual(['_blank', 'noopener noreferrer', 'target rel']);
+		expect(attrs('.external-link')).toEqual(['_blank', 'noopener noreferrer', 'target rel']);
+		// 作者显式写的 target / rel 保留；mailto 与站内链接不改。
+		expect(attrs('.self-link')).toEqual(['_self', 'me', '']);
+		expect(attrs('.mail-link')).toEqual(['', '', undefined]);
+		expect(attrs('.readme-link')).toEqual(['', '', undefined]);
+		expect(attrs('.blank-link')).toEqual(['_blank', '', undefined]);
+
+		route.params = { lang: 'en-US', name: 'index' };
+		route.path = '/en-US/index';
+		await vi.waitFor(() => expect(wrapper.find('.toggle-link').attributes('href')).toBe('/docs/en-US/cli'));
+		expect(attrs('.toggle-link')).toEqual(['', '', undefined]);
+		expect(wrapper.find('.toggle-link').attributes('target')).toBeUndefined();
+	});
+
+	it('marks external Markdown links even without a link resolver', async () => {
+		load.mockResolvedValue({ content: '# Links' });
+		window.$docs.resolve = { markdown: () => 'packages/index/README.md' };
+		const wrapper = mount(ResourceSlot, { props: { name: 'content' } });
+		await vi.waitFor(() => expect(wrapper.find('.external-link').attributes('target')).toBe('_blank'));
+		expect(wrapper.find('.external-link').attributes('rel')).toBe('noopener noreferrer');
+		expect(wrapper.find('.readme-link').attributes('target')).toBeUndefined();
 	});
 
 	it('resolves only Markdown body links, leaving page header and footer links to the router', async () => {

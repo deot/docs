@@ -8,6 +8,13 @@ export const isExternalLink = (value: string) => (
 );
 
 /**
+ * 是否为应在新标签页打开的网页外链（http/https 或协议相对）；mailto、tel 等协议不在此列。
+ * @param value 链接地址。
+ * @returns 是否为网页外链。
+ */
+export const isWebLink = (value: string) => /^(?:https?:)?\/\//iu.test(value);
+
+/**
  * 仅接管普通主键点击；新标签、下载和组合键导航必须保留浏览器原生语义。
  * @param event Markdown 链接的点击事件。
  * @param anchor 当前点击所属的链接元素。

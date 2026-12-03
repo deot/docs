@@ -71,7 +71,7 @@ import RemoteSfc from '../remote-sfc';
 import { Gateway } from '../../modules/gateway';
 import { ContentWidth, Theme } from '../../modules/settings';
 import { setSidebarItems } from '../../modules/sidebar';
-import { isExternalLink, isPlainNavigationClick } from '../../utils/link';
+import { isExternalLink, isPlainNavigationClick, isWebLink } from '../../utils/link';
 import { classifyResourceSource, createResourceIdentity, resolveResource } from '../../utils/resolver';
 import { getRouteValue } from '../../utils/route';
 import {
@@ -206,14 +206,36 @@ const getMarkdownAnchors = (): HTMLAnchorElement[] => {
 };
 
 /**
+ * 外链在新标签页打开并隔离 opener；只改动本函数加上的属性，作者显式写的 target / rel 保留。
+ * 加上的属性名记在 `data-docs-external` 中，链接变回站内时据此撤销。
+ * @param anchor 正文链接。
+ * @param external 最终目标是否为外链。
+ */
+const markExternalLink = (anchor: HTMLAnchorElement, external: boolean) => {
+	const added = anchor.dataset.docsExternal?.split(' ').filter(Boolean) || [];
+	if (!external) {
+		added.forEach(name => anchor.removeAttribute(name));
+		delete anchor.dataset.docsExternal;
+		return;
+	}
+	if (!anchor.hasAttribute('target') || added.includes('target')) {
+		anchor.setAttribute('target', '_blank');
+		if (!added.includes('target')) added.push('target');
+	}
+	if (!anchor.hasAttribute('rel') || added.includes('rel')) {
+		anchor.setAttribute('rel', 'noopener noreferrer');
+		if (!added.includes('rel')) added.push('rel');
+	}
+	anchor.dataset.docsExternal = added.join(' ');
+};
+
+/**
  * 将 Resolver 返回的站内目标写回真实 href，使复制链接和新标签打开同样
- * 使用正确的 deployment base；Router 目标单独保存在 data 属性中。
+ * 使用正确的 deployment base；Router 目标单独保存在 data 属性中。外链统一在新标签页打开。
  * @param current 当前 Markdown 所属的资源代次。
  */
 const normalizeMarkdownLinks = async (current = generation) => {
-	if (props.name !== 'content' || resourceType.value !== 'markdown' || !docs.resolve?.link) {
-		return;
-	}
+	if (props.name !== 'content' || resourceType.value !== 'markdown') return;
 	await nextTick();
 	if (current !== generation) return;
 	let anchors = getMarkdownAnchors();
@@ -223,6 +245,7 @@ const normalizeMarkdownLinks = async (current = generation) => {
 		if (current !== generation) return;
 		anchors = getMarkdownAnchors();
 	}
+	const resolveLink = docs.resolve?.link;
 	for (const anchor of anchors) {
 		if (normalizedLinks.get(anchor) === current) continue;
 		normalizedLinks.set(anchor, current);
@@ -231,9 +254,11 @@ const normalizeMarkdownLinks = async (current = generation) => {
 		anchor.dataset.docsOriginalHref = href;
 		anchor.setAttribute('href', href);
 		delete anchor.dataset.docsRoute;
+		markExternalLink(anchor, isWebLink(href));
+		if (!resolveLink) continue;
 		let target: string | null | undefined;
 		try {
-			target = docs.resolve.link({
+			target = resolveLink({
 				href,
 				lang: lang.value,
 				source: source.value,
@@ -245,6 +270,7 @@ const normalizeMarkdownLinks = async (current = generation) => {
 		}
 		if (current !== generation) return;
 		if (!target) continue;
+		markExternalLink(anchor, isWebLink(target));
 		if (isExternalLink(target)) {
 			anchor.setAttribute('href', target);
 			delete anchor.dataset.docsRoute;

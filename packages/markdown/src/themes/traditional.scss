@@ -757,6 +757,23 @@ $sign: md;
 				outline-offset: 2px;
 			}
 
+			// 外链（客户端标记 data-docs-external）后加 ↗ 图标；只含图片的链接（如徽章）不加。
+			& a[#{$sign}][href][data-docs-external]::after {
+				display: inline-block;
+				width: 0.72em;
+				height: 0.72em;
+				margin-left: 0.2em;
+				vertical-align: 0.05em;
+				background-color: currentcolor;
+				content: "";
+				opacity: 0.6;
+				mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 2.5h5v5M9.5 2.5l-7 7'/%3E%3C/svg%3E") center / contain no-repeat;
+			}
+
+			& a[#{$sign}][href][data-docs-external]:has(> img:only-child)::after {
+				display: none;
+			}
+
 			&>details {
 				padding: 10px 14px;
 				margin-bottom: 18px;
