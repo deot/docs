@@ -65,7 +65,9 @@ vi.mock('@deot/docs-playground', async () => {
 	const { slugify } = await import('../../playground/src/utils');
 	const { parseHighlightLines, renderCodeHtml, resolveCodeLabel } = await import('../../playground/src/highlight');
 	const { observePreviewVisibility } = await import('../../playground/src/core/runtime/visibility');
+	const { acquireRuntimeStyles } = await import('../../playground/src/core/styles');
 	return {
+		acquireRuntimeStyles,
 		resolveCdnURL,
 		slugify,
 		parseHighlightLines,
@@ -213,7 +215,7 @@ describe('Markdown editor', () => {
 		route.query = { url: 'https://source.test/readme.md', styles: '/preview.css' };
 		const wrapper = mount(MarkdownEditor);
 		await flushPromises();
-		const link = document.querySelector<HTMLLinkElement>('link[data-docs-preview-style]')!;
+		const link = document.querySelector<HTMLLinkElement>('link[data-playground-style][href$="/preview.css"]')!;
 		expect(link.href).toContain('/preview.css');
 		wrapper.unmount();
 		expect(link.isConnected).toBe(false);

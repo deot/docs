@@ -81,10 +81,13 @@ vi.mock('@deot/vc', async () => {
 
 		container?: HTMLElement;
 
+		leaf?: { destroy: () => void };
+
 		constructor(component: unknown) {
 			this.component = component;
 		}
 
+		// 与真实 Portal（multiple: false）一致：新弹窗替换旧的，旧 leaf.destroy() 不再影响当前弹窗。
 		popup(options: Record<string, unknown> = {}) {
 			this.destroy();
 			const container = document.createElement('div');
@@ -97,7 +100,13 @@ vi.mock('@deot/vc', async () => {
 				})
 			});
 			this.app.mount(container);
-			return { destroy: () => this.destroy() };
+			const leaf = {
+				destroy: () => {
+					if (this.leaf === leaf) this.destroy();
+				}
+			};
+			this.leaf = leaf;
+			return leaf;
 		}
 
 		destroy() {
@@ -105,6 +114,7 @@ vi.mock('@deot/vc', async () => {
 			this.container?.remove();
 			this.app = undefined;
 			this.container = undefined;
+			this.leaf = undefined;
 		}
 	}
 	return {
@@ -1228,6 +1238,43 @@ describe('Playground', () => {
 		expect(popup).toHaveBeenCalledTimes(1);
 
 		wrapper.unmount();
+	});
+
+	it('only closes the popup that the unmounted or switched playground opened', async () => {
+		const first = mountPlayground({
+			attachTo: document.body,
+			props: { modelValue: '<template>first</template>', views: ['runtime', 'files'] }
+		});
+		const second = mountPlayground({
+			attachTo: document.body,
+			props: { modelValue: '<template>second</template>' }
+		});
+		const popupCount = () => document.body.querySelectorAll('.docs-playground-popup').length;
+
+		await first.find('[data-action="open-popup"]').trigger('click');
+		await nextTick();
+		await second.find('[data-action="open-popup"]').trigger('click');
+		await nextTick();
+		expect(popupCount()).toBe(1);
+
+		// first 的弹窗已被 second 替换：切换视图不能关掉 second 的弹窗。
+		await first.find('.docs-playground__view:not(.is-active)').trigger('click');
+		await nextTick();
+		expect(popupCount()).toBe(1);
+		first.unmount();
+		await nextTick();
+		expect(popupCount()).toBe(1);
+
+		document.body.querySelector<HTMLButtonElement>('.docs-playground-popup [data-action="close-popup"]')!.click();
+		await nextTick();
+		expect(popupCount()).toBe(0);
+		await second.find('[data-action="open-popup"]').trigger('click');
+		await nextTick();
+		expect(popupCount()).toBe(1);
+
+		second.unmount();
+		await nextTick();
+		expect(popupCount()).toBe(0);
 	});
 
 	it('keeps the popup open on Escape while the editor is visible', async () => {

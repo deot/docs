@@ -80,4 +80,24 @@ describe('runtime styles', () => {
 			host.remove();
 		}
 	});
+
+	it('reports load errors per reference, including ones acquired after the failure', () => {
+		const first = vi.fn();
+		const later = vi.fn();
+		const release = acquireRuntimeStyles(['https://cdn.example.test/fail.css'], first);
+		const silent = acquireRuntimeStyles(['https://cdn.example.test/fail.css']);
+		const link = document.querySelector<HTMLLinkElement>('link[href="https://cdn.example.test/fail.css"]')!;
+		link.dispatchEvent(new Event('error'));
+		expect(first).toHaveBeenCalledWith('https://cdn.example.test/fail.css');
+		const releaseLater = acquireRuntimeStyles(['https://cdn.example.test/fail.css'], later);
+		expect(later).toHaveBeenCalledTimes(1);
+		release();
+		link.dispatchEvent(new Event('error'));
+		expect(first).toHaveBeenCalledTimes(1);
+		expect(later).toHaveBeenCalledTimes(2);
+		releaseLater();
+		expect(link.isConnected).toBe(true);
+		silent();
+		expect(link.isConnected).toBe(false);
+	});
 });

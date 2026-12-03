@@ -16,47 +16,11 @@
 				role="alert"
 			>{{ errorText }}</pre>
 			<div class="docs-playground-runtime__viewport" :style="viewportStyle">
-				<LocalSandbox
-					v-if="local && previewVisible"
-					ref="sandboxRef"
-					:files="files"
-					:entry="entry"
-					:options="options"
-					:preview-scroller="effectivePreviewScroller"
-					:root-style="localRootStyle"
-					:clear-console="clearConsole"
-					:auto-height="!mobile && !getViewportHeight(viewport)"
-					@error="handleLocalError"
-				/>
-				<component
-					:is="repl.Sandbox"
-					v-else-if="repl && store && storeReady"
-					ref="sandboxRef"
-					:store="store"
-					:auto-store-init="false"
-					:preview-options="mergedPreviewOptions"
-				/>
+				<RuntimeSandbox />
 			</div>
 		</div>
 		<div v-else ref="runtimeRoot" class="docs-playground-runtime">
-			<div
-				v-if="!hideChrome"
-				class="docs-playground__header"
-			>
-				<span
-					v-if="displayTitle"
-					ref="titleEl"
-					class="docs-playground__title"
-					:id="titleId"
-					tabindex="-1"
-					:title="displayTitle"
-				>
-					<a
-						class="docs-playground__title-anchor"
-						:href="`#${titleId}`"
-					>#</a>
-					<span class="docs-playground__title-text">{{ displayTitle }}</span>
-				</span>
+			<PlaygroundHeader v-if="!hideChrome" :title="title" :id="id">
 				<RuntimeToolbar
 					:copy-value="copyValue"
 					:viewport="viewport"
@@ -67,7 +31,7 @@
 					@open-popup="handleOpenPopup"
 					@viewport-change="handleViewportChange"
 				/>
-			</div>
+			</PlaygroundHeader>
 			<pre
 				v-if="errorText"
 				class="docs-playground__runtime-error"
@@ -85,31 +49,7 @@
 				>
 					<div class="docs-playground-runtime__viewport-stage" :style="stageStyle">
 						<div class="docs-playground-runtime__viewport" :style="viewportStyle">
-							<LocalSandbox
-								v-if="local && previewVisible"
-								:key="sandboxKey"
-								ref="sandboxRef"
-								:files="files"
-								:entry="entry"
-								:options="options"
-								:preview-scroller="effectivePreviewScroller"
-								:root-style="localRootStyle"
-								:clear-console="clearConsole"
-								:auto-height="!mobile && !getViewportHeight(viewport)"
-								:mobile="mobile"
-								:overlay="overlay"
-								@error="handleLocalError"
-							/>
-							<component
-								:is="repl.Sandbox"
-								v-else-if="repl && store && storeReady"
-								:key="sandboxKey"
-								ref="sandboxRef"
-								:store="store"
-								:auto-store-init="false"
-								:clear-console="clearConsole"
-								:preview-options="mergedPreviewOptions"
-							/>
+							<RuntimeSandbox />
 						</div>
 						<button
 							v-if="canExpandPreview"
@@ -137,7 +77,7 @@
 	</div>
 </template>
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { useLocale } from '@deot/docs-locale';
 import type { ReplStore } from '@vue/repl';
 import { Editor } from '../../editor';
@@ -158,7 +98,7 @@ import type {
 	PlaygroundViewport,
 	PlaygroundViewsProps
 } from '../../types';
-import { filesEqual, resolvePlaygroundTitleId } from '../../utils';
+import { filesEqual } from '../../utils';
 import { isSandboxMessage, useSandboxAutoHeight } from './auto-height';
 import type { SandboxExposed } from './auto-height';
 import {
@@ -178,6 +118,7 @@ import {
 import { Alone } from './alone';
 import { useSandboxTheme } from './theme';
 import { usePreviewHeightBridge } from './height-bridge';
+import PlaygroundHeader from './header.vue';
 import RuntimeToolbar from './toolbar.vue';
 import {
 	getViewportHeight,
@@ -261,17 +202,6 @@ const props = withDefaults(defineProps<PlaygroundFilesProps & Partial<Playground
 	mobile: false
 });
 const { locale, t } = useLocale();
-const displayTitle = computed(() => props.title.trim());
-const titleEl = ref<HTMLElement | null>(null);
-const titleId = computed(() => resolvePlaygroundTitleId(
-	displayTitle.value,
-	props.id,
-	(candidate) => {
-		if (typeof document === 'undefined') return false;
-		const existing = document.getElementById(candidate);
-		return !!existing && existing !== titleEl.value;
-	}
-));
 const emit = defineEmits<{
 	'files-change': [files: PlaygroundFiles, entry: string, action: EditorFilesChangeAction];
 	'view-change': [view: PlaygroundView];
@@ -379,6 +309,34 @@ const handleLocalError = (payload: { compile: string; runtime: string }) => {
 };
 const temporaryHeight = usePreviewHeightBridge(sandboxRef, undefined, () => !!props.mobile);
 const sandboxKey = ref(0);
+/**
+ * 有框与 styleless 共用同一份预览节点：local 直接挂载，否则等 iframe store 就绪。
+ * @returns 预览 vnode；iframe store 未就绪时为 null。
+ */
+const RuntimeSandbox = () => {
+	const common = { key: sandboxKey.value, ref: sandboxRef, clearConsole };
+	if (props.local && previewVisible.value) {
+		return h(LocalSandbox, {
+			...common,
+			files: props.files,
+			entry: props.entry,
+			options: props.options,
+			previewScroller: effectivePreviewScroller.value,
+			rootStyle: localRootStyle.value,
+			autoHeight: !props.mobile && !getViewportHeight(props.viewport),
+			mobile: props.mobile,
+			overlay: props.overlay,
+			onError: handleLocalError
+		});
+	}
+	if (!repl.value || !store.value || !storeReady.value) return null;
+	return h(repl.value.Sandbox, {
+		...common,
+		store: store.value,
+		autoStoreInit: false,
+		previewOptions: mergedPreviewOptions.value
+	});
+};
 const runtimeHeight = useSandboxAutoHeight(sandboxRef);
 const runtimeError = useSandboxRuntimeErrorGuard(sandboxRef);
 useSandboxTheme(sandboxRef);
@@ -451,14 +409,17 @@ const measureExpandedPreviewHeight = () => {
 };
 
 const syncFrozenExpandedHeight = () => {
-	if (props.local || !previewExpanded.value || props.expandable !== true) return;
 	frozenExpandedHeight.value = measureExpandedPreviewHeight();
 };
-
-if (typeof window !== 'undefined') {
-	window.addEventListener('message', handleBridgeMessage);
+// 只有 iframe 预览按 `expandable: true` 展开时，高度冻结值才需要跟随窗口尺寸。
+watch(() => !props.local && previewExpanded.value && props.expandable === true, (frozen, _, onCleanup) => {
+	if (!frozen || typeof window === 'undefined') return;
 	window.addEventListener('resize', syncFrozenExpandedHeight);
-}
+	onCleanup(() => window.removeEventListener('resize', syncFrozenExpandedHeight));
+});
+
+// local 预览的 DocsLink 也经桥接 iframe 发 docs:navigate，message 监听两种模式都要。
+if (typeof window !== 'undefined') window.addEventListener('message', handleBridgeMessage);
 const canExpandPreview = computed(() => (
 	!props.local
 	&& !props.mobile
@@ -613,12 +574,15 @@ const handleInlineRefresh = () => {
 	localError.value = { compile: '', runtime: '' };
 	sandboxKey.value++;
 };
+/** Alone 全局只有一个弹窗；只关闭本实例打开的那个，别的 Playground 打开的保持不动。 */
+let popupLeaf: ReturnType<typeof Alone.popup> | null = null;
 const handleClosePopup = () => {
-	Alone.destroy();
+	popupLeaf?.destroy();
+	popupLeaf = null;
 };
 const handleOpenPopup = async () => {
 	if (!props.local) await ensureStore();
-	Alone.popup({
+	popupLeaf = Alone.popup({
 		local: props.local,
 		files: props.files,
 		entry: props.entry,
@@ -671,7 +635,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
 	stopVisibility?.();
 	window.removeEventListener('message', handleBridgeMessage);
-	window.removeEventListener('resize', syncFrozenExpandedHeight);
 	handleClosePopup();
 });
 

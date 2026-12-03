@@ -44,6 +44,7 @@ export {
 	vueHighlight
 } from './highlight';
 export { ensureCodePreviewStyle } from './core/code-preview/style';
+export { acquireRuntimeStyles } from './core/styles';
 export { observePreviewVisibility } from './core/runtime/visibility';
 export {
 	resolvePlaygroundTitleId,

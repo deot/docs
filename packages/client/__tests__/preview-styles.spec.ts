@@ -27,7 +27,7 @@ describe('preview styles', () => {
 		const error = vi.fn();
 		const release = acquirePreviewStyles([...urls, urls[0]], error);
 		const second = acquirePreviewStyles([urls[0]], error);
-		const links = [...document.querySelectorAll<HTMLLinkElement>('link[data-docs-preview-style]')];
+		const links = [...document.querySelectorAll<HTMLLinkElement>('link[data-playground-style]')];
 		expect(links.map(link => link.href)).toEqual(urls);
 		release();
 		expect(links[0].isConnected).toBe(true);

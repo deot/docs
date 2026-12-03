@@ -1,22 +1,8 @@
 <template>
 	<RuntimePreview
 		v-if="styleless"
-		:files="sourceFiles"
-		:entry="currentEntry"
-		:options="options"
-		:preview-options="previewOptions"
-		:preview-inset="resolvedPreviewInset"
-		:preview-scroller="previewScroller"
-		:local="local"
-		:expandable="local ? false : expandable"
+		v-bind="runtimeProps"
 		:styleless="true"
-		:title="title"
-		:id="id"
-		:viewport="activeViewport"
-		:viewport-options="selectableViewportOptions"
-		@files-change="handleFilesChange"
-		@navigate="emit('navigate', $event)"
-		@viewport-change="handleViewport"
 	/>
 	<div
 		v-else
@@ -33,24 +19,7 @@
 			{{ error }}
 		</div>
 		<template v-else>
-			<div
-				v-if="showHeader"
-				class="docs-playground__header"
-			>
-				<span
-					v-if="displayTitle"
-					ref="titleEl"
-					class="docs-playground__title"
-					:id="titleId"
-					tabindex="-1"
-					:title="displayTitle"
-				>
-					<a
-						class="docs-playground__title-anchor"
-						:href="`#${titleId}`"
-					>#</a>
-					<span class="docs-playground__title-text">{{ displayTitle }}</span>
-				</span>
+			<PlaygroundHeader v-if="showHeader" :title="title" :id="id">
 				<RuntimeToolbar
 					v-if="showToolbar"
 					:copy-value="copyValue"
@@ -66,7 +35,7 @@
 					@viewport-change="handleViewport"
 					@view-change="handleView"
 				/>
-			</div>
+			</PlaygroundHeader>
 			<div
 				v-if="mobileEnabled"
 				class="docs-playground__split"
@@ -83,54 +52,28 @@
 				<RuntimePreview
 					ref="runtimeRef"
 					class="docs-playground__stage"
-					:files="sourceFiles"
-					:entry="currentEntry"
-					:options="options"
-					:preview-options="previewOptions"
-					:preview-inset="resolvedPreviewInset"
+					v-bind="runtimeProps"
 					:preview-scroller="true"
 					:preview-variables="previewVariables"
 					:preview-variable-links="previewVariableLinks"
 					:overlay="overlay"
-					:local="local"
 					:expandable="false"
 					:mobile="true"
 					:hide-chrome="true"
-					:title="title"
-					:id="id"
 					:active-view="'runtime'"
 					:views="['runtime']"
-					:viewport="activeViewport"
-					:viewport-options="selectableViewportOptions"
-					@files-change="handleFilesChange"
-					@navigate="emit('navigate', $event)"
-					@viewport-change="handleViewport"
 				/>
 			</div>
 			<RuntimePreview
 				v-if="!mobileEnabled && runtimeActivated && hasRuntimeView"
 				ref="runtimeRef"
 				v-show="activeView === 'runtime'"
-				:files="sourceFiles"
-				:entry="currentEntry"
-				:options="options"
-				:preview-options="previewOptions"
-				:preview-inset="resolvedPreviewInset"
-				:preview-scroller="previewScroller"
+				v-bind="runtimeProps"
 				:preview-variables="previewVariables"
 				:preview-variable-links="previewVariableLinks"
-				:local="local"
-				:expandable="local ? false : expandable"
 				:hide-chrome="true"
-				:title="title"
-				:id="id"
 				:active-view="activeView"
 				:views="normalizedViews"
-				:viewport="activeViewport"
-				:viewport-options="selectableViewportOptions"
-				@files-change="handleFilesChange"
-				@navigate="emit('navigate', $event)"
-				@viewport-change="handleViewport"
 			/>
 			<FilesPreview
 				v-if="!mobileEnabled && hasFilesView"
@@ -150,8 +93,9 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { provideLocale, useLocale } from '@deot/docs-locale';
 import type { Language } from '@deot/docs-locale';
 import { DEFAULT_ENTRY, NEW_SFC_CODE } from './constants';
-import { filesEqual, resolvePlaygroundTitleId } from './utils';
+import { filesEqual } from './utils';
 import { FilesPreview, RuntimePreview } from './core';
+import PlaygroundHeader from './core/runtime/header.vue';
 import RuntimeToolbar from './core/runtime/toolbar.vue';
 import type { EditorFilesChangeAction } from './editor';
 import type {
@@ -278,7 +222,6 @@ const runtimeRef = ref<{
 	edit: () => void;
 	openPopup: () => void;
 } | null>(null);
-const titleEl = ref<HTMLElement | null>(null);
 
 const normalizeViews = (views: readonly unknown[]) => {
 	const normalized: PlaygroundView[] = [];
@@ -306,16 +249,6 @@ const selectableViewportOptions = computed(() => includeActiveViewport(
 const error = ref(props.entry && initialFiles[props.entry] === undefined
 	? t('playground.validation.entryMissing', { filename: props.entry })
 	: '');
-const displayTitle = computed(() => props.title.trim());
-const titleId = computed(() => resolvePlaygroundTitleId(
-	displayTitle.value,
-	props.id,
-	(candidate) => {
-		if (typeof document === 'undefined') return false;
-		const existing = document.getElementById(candidate);
-		return !!existing && existing !== titleEl.value;
-	}
-));
 const copyValue = computed(() => sourceFiles.value[currentEntry.value] || '');
 const mobileEnabled = computed(() => isPlaygroundMobile(props.mobile));
 const resolvedPreviewInset = computed(() => resolvePlaygroundPreviewInset(
@@ -353,7 +286,7 @@ onBeforeUnmount(() => {
 });
 /** runtime / 双视图始终有顶栏；files-only 仅有标题时渲染。移动端分栏始终保留顶栏。 */
 const showHeader = computed(() => (
-	mobileEnabled.value || hasRuntimeView.value || !!displayTitle.value
+	mobileEnabled.value || hasRuntimeView.value || !!props.title.trim()
 ));
 const showToolbar = computed(() => mobileEnabled.value || hasRuntimeView.value);
 const showRuntimeActions = computed(() => mobileEnabled.value || activeView.value === 'runtime');
@@ -427,6 +360,25 @@ const handleFilesChange = (
 		emit('change', files[entry]);
 	}
 };
+
+/** 三处 RuntimePreview 共用的 props 与事件；各处只再覆盖自己不同的部分。 */
+const runtimeProps = computed(() => ({
+	files: sourceFiles.value,
+	entry: currentEntry.value,
+	options: props.options,
+	previewOptions: props.previewOptions,
+	previewInset: resolvedPreviewInset.value,
+	previewScroller: props.previewScroller,
+	local: props.local,
+	expandable: props.local ? false as const : props.expandable,
+	title: props.title,
+	id: props.id,
+	viewport: activeViewport.value,
+	viewportOptions: selectableViewportOptions.value,
+	onFilesChange: handleFilesChange,
+	onNavigate: (to: string) => emit('navigate', to),
+	onViewportChange: handleViewport
+}));
 
 watch(() => props.modelValue, (value) => {
 	if (Object.keys(props.files).length || sourceFiles.value[currentEntry.value] === value) return;

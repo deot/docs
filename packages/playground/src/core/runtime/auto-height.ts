@@ -2,14 +2,14 @@ import {
 	nextTick,
 	onBeforeUnmount,
 	ref,
-	unref,
-	watch
+	unref
 } from 'vue';
 import type { Ref, ShallowRef } from 'vue';
 import {
 	PREVIEW_SCROLL_CONTENT_CLASS,
 	PREVIEW_SCROLL_HTML_CLASS
 } from '../preview-scroll';
+import { useSandboxIframe } from './sandbox-iframe';
 
 export const MIN_RUNTIME_HEIGHT = 24;
 
@@ -65,7 +65,6 @@ export const useSandboxAutoHeight = (sandboxRef: Ref<SandboxExposed | null>) => 
 	const height = ref(MIN_RUNTIME_HEIGHT);
 	let container: HTMLElement | null = null;
 	let iframe: HTMLIFrameElement | null = null;
-	let containerObserver: MutationObserver | null = null;
 	let contentObserver: ResizeObserver | null = null;
 	let scrollMountObserver: MutationObserver | null = null;
 	let observedScrollNode: HTMLElement | null = null;
@@ -277,87 +276,60 @@ export const useSandboxAutoHeight = (sandboxRef: Ref<SandboxExposed | null>) => 
 		}
 	};
 
-	const handleIframeLoad = () => observeContent();
-
 	const setIframe = (nextIframe: HTMLIFrameElement | null) => {
 		if (iframe === nextIframe) return;
-		iframe?.removeEventListener('load', handleIframeLoad);
 		disconnectContent();
 		iframe = nextIframe;
 		if (!iframe) {
 			height.value = MIN_RUNTIME_HEIGHT;
 			return;
 		}
-		iframe.addEventListener('load', handleIframeLoad);
 		// 预览应用可能在 setup 阶段读取 window.innerHeight 并固化布局上限。
 		// 先按宿主可视高度启动，内容挂载并完成首次测量后再交还自动高度。
 		iframe.style.height = `${Math.max(window.innerHeight, MIN_RUNTIME_HEIGHT)}px`;
 		observeContent();
 	};
 
-	const observeLocal = () => {
-		disconnectContent();
-		if (!container || typeof ResizeObserver === 'undefined') {
-			scheduleMeasure();
-			return;
+	const observeLocalMount = () => {
+		const mount = container?.querySelector('.docs-playground-local__mount');
+		if (mount && contentObserver) {
+			contentObserver.observe(mount);
+			for (const child of mount.children) contentObserver.observe(child);
 		}
-		const observer = new ResizeObserver(scheduleMeasure);
-		observer.observe(container);
-		const mount = container.querySelector('.docs-playground-local__mount');
-		if (mount) observer.observe(mount);
-		contentObserver = observer;
-		scrollMountObserver = new MutationObserver(() => {
-			const nextMount = container?.querySelector('.docs-playground-local__mount');
-			if (nextMount && contentObserver) {
-				contentObserver.observe(nextMount);
-				for (const child of nextMount.children) contentObserver.observe(child);
-			}
-			scheduleMeasure();
-		});
-		scrollMountObserver.observe(container, { childList: true, subtree: true });
 		scheduleMeasure();
 	};
 
-	const syncIframe = () => {
-		if (isLocalContainer(container)) {
-			iframe?.removeEventListener('load', handleIframeLoad);
-			iframe = null;
-			observeLocal();
-			return;
-		}
-		setIframe(container?.querySelector('iframe') || null);
-	};
-
-	const setContainer = (nextContainer: HTMLElement | null) => {
-		if (container === nextContainer) return;
-		containerObserver?.disconnect();
-		containerObserver = null;
+	const observeLocal = () => {
 		disconnectContent();
-		iframe?.removeEventListener('load', handleIframeLoad);
-		iframe = null;
-		container = nextContainer;
-		if (!container) {
-			height.value = MIN_RUNTIME_HEIGHT;
-			return;
+		if (container && typeof ResizeObserver !== 'undefined') {
+			contentObserver = new ResizeObserver(scheduleMeasure);
+			contentObserver.observe(container);
 		}
-		if (isLocalContainer(container)) {
-			observeLocal();
-			return;
-		}
-		containerObserver = new MutationObserver(syncIframe);
-		containerObserver.observe(container, { childList: true, subtree: true });
-		syncIframe();
+		observeLocalMount();
 	};
 
-	watch(
-		() => resolveSandboxContainer(sandboxRef.value),
-		setContainer,
-		{ flush: 'post', immediate: true }
-	);
+	// local 容器的子树变化用来补挂新的 mount；iframe 预览跟随 iframe 替换与 load。
+	useSandboxIframe(sandboxRef, (state, reason) => {
+		if (reason === 'container') {
+			disconnectContent();
+			iframe = null;
+			container = state.container;
+			if (!container) height.value = MIN_RUNTIME_HEIGHT;
+			else if (isLocalContainer(container)) observeLocal();
+			else setIframe(state.iframe);
+		} else if (isLocalContainer(container)) {
+			observeLocalMount();
+		} else if (reason === 'load') {
+			observeContent();
+		} else {
+			setIframe(state.iframe);
+		}
+	});
 
 	onBeforeUnmount(() => {
-		setContainer(null);
-		cancelMeasure();
+		disconnectContent();
+		iframe = null;
+		container = null;
 	});
 
 	return height;

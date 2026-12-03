@@ -805,7 +805,7 @@ describe('ResourceSlot', () => {
 		const wrapper = mount(ResourceSlot, { props: { name: 'content' } });
 		await vi.waitFor(() => expect(wrapper.find('.remote-sfc').exists()).toBe(true));
 		const preview = wrapper.find('.remote-sfc').element;
-		expect(document.querySelectorAll('link[data-docs-preview-style]')).toHaveLength(2);
+		expect(document.querySelectorAll('link[data-playground-style]')).toHaveLength(2);
 		route.query = { ...route.query, styles: '/other.css' };
 		await flushPromises();
 		expect(wrapper.find('.remote-sfc').element).toBe(preview);
@@ -818,7 +818,7 @@ describe('ResourceSlot', () => {
 		route.meta = { docsRoute: { content: null } };
 		route.path = '/zh-CN/guide';
 		await flushPromises();
-		expect(document.querySelectorAll('link[data-docs-preview-style]')).toHaveLength(0);
+		expect(document.querySelectorAll('link[data-playground-style]')).toHaveLength(0);
 	});
 
 	it('adds and removes URL styles while keeping the page JSON renderer mounted', async () => {
@@ -870,7 +870,7 @@ describe('ResourceSlot', () => {
 		route.query = { raw: 'invalid' };
 		await vi.waitFor(() => expect(wrapper.find('.docs-resource-slot__error').text()).toMatch(/预览配置无效|Invalid preview configuration/));
 		expect(wrapper.find('.remote-sfc').exists()).toBe(false);
-		expect(document.querySelectorAll('link[data-docs-preview-style]')).toHaveLength(0);
+		expect(document.querySelectorAll('link[data-playground-style]')).toHaveLength(0);
 		expect(load).not.toHaveBeenCalled();
 	});
 

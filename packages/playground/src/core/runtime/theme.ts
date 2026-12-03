@@ -1,7 +1,8 @@
-import { onBeforeUnmount, watch } from 'vue';
+import { onBeforeUnmount } from 'vue';
 import type { Ref } from 'vue';
-import { resolveSandboxContainer } from './auto-height';
 import type { SandboxExposed } from './auto-height';
+import { useSandboxIframe } from './sandbox-iframe';
+import type { SandboxIframeState } from './sandbox-iframe';
 
 type SandboxTheme = 'light' | 'dark';
 
@@ -51,63 +52,18 @@ export const syncSandboxTheme = (
 };
 
 export const useSandboxTheme = (sandboxRef: Ref<SandboxExposed | null>) => {
-	let container: HTMLElement | null = null;
-	let iframe: HTMLIFrameElement | null = null;
-	let containerObserver: MutationObserver | null = null;
-	let themeObserver: MutationObserver | null = null;
-
-	const syncTheme = () => syncSandboxTheme(iframe, resolveHostTheme(container));
-	const handleIframeLoad = () => syncTheme();
-
-	const setIframe = (nextIframe: HTMLIFrameElement | null) => {
-		if (iframe === nextIframe) {
-			syncTheme();
-			return;
-		}
-		iframe?.removeEventListener('load', handleIframeLoad);
-		iframe = nextIframe;
-		iframe?.addEventListener('load', handleIframeLoad);
-		syncTheme();
+	const syncTheme = ({ iframe, container }: SandboxIframeState) => {
+		syncSandboxTheme(iframe, resolveHostTheme(container));
 	};
-
-	const syncIframe = () => setIframe(container?.querySelector('iframe') || null);
-	const setContainer = (nextContainer: HTMLElement | null) => {
-		if (container === nextContainer) {
-			syncIframe();
-			return;
-		}
-		containerObserver?.disconnect();
-		containerObserver = null;
-		container = nextContainer;
-		setIframe(null);
-		if (!container) return;
-		if (typeof MutationObserver !== 'undefined') {
-			containerObserver = new MutationObserver(syncIframe);
-			containerObserver.observe(container, { childList: true, subtree: true });
-		}
-		syncIframe();
-	};
-
-	watch(
-		() => resolveSandboxContainer(sandboxRef.value),
-		setContainer,
-		{ flush: 'post', immediate: true }
-	);
-
-	if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
-		themeObserver = new MutationObserver(syncTheme);
-		// 主题可以声明在 Playground 的任意祖先节点，观察根子树才能在覆盖被移除时
-		// 重新回退到 body 或 html 的主题，而不会让 iframe 留在旧状态。
-		themeObserver.observe(document.documentElement, {
-			attributes: true,
-			attributeFilter: ['data-doc-theme', 'data-vc-theme'],
-			subtree: true
-		});
-	}
-
-	onBeforeUnmount(() => {
-		themeObserver?.disconnect();
-		themeObserver = null;
-		setContainer(null);
+	const sandbox = useSandboxIframe(sandboxRef, syncTheme);
+	if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+	const themeObserver = new MutationObserver(() => syncTheme(sandbox));
+	// 主题可以声明在 Playground 的任意祖先节点，观察根子树才能在覆盖被移除时
+	// 重新回退到 body 或 html 的主题，而不会让 iframe 留在旧状态。
+	themeObserver.observe(document.documentElement, {
+		attributes: true,
+		attributeFilter: ['data-doc-theme', 'data-vc-theme'],
+		subtree: true
 	});
+	onBeforeUnmount(() => themeObserver.disconnect());
 };
