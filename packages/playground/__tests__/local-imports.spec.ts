@@ -6,10 +6,13 @@ import { compilePlayground } from '../src/core/runtime/local/compile';
 import { collectBareSpecifiers } from '../src/core/runtime/local/compile/files';
 import { linkPlayground } from '../src/core/runtime/local/linker';
 import { loadLocalModules } from '../src/core/runtime/local/modules';
-import { clearRemoteModuleCache, createRemoteLoader } from '../src/core/runtime/local/remote';
+import { clearRemoteLoaderPool, clearRemoteModuleCache, createRemoteLoader } from '../src/core/runtime/local/remote';
 
 describe('runtime ESM imports', () => {
-	beforeEach(() => clearRemoteModuleCache());
+	beforeEach(() => {
+		clearRemoteModuleCache();
+		clearRemoteLoaderPool();
+	});
 	afterEach(() => vi.unstubAllGlobals());
 
 	it('routes literal, computed and virtual-file imports through one lazy loader', async () => {

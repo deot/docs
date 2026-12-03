@@ -8,7 +8,7 @@ import PopupPreview from '../src/core/runtime/alone/wrapper.vue';
 import { createLocalPlayground } from '../src/core/runtime/local/playground';
 import { preloadLocalPlayground } from './preload-local';
 import type { PlaygroundOverlayContext } from '../src/types';
-import { clearRemoteModuleCache } from '../src/core/runtime/local/remote';
+import { clearRemoteLoaderPool, clearRemoteModuleCache } from '../src/core/runtime/local/remote';
 import { createBuiltinImports } from '../src/cdn';
 import {
 	applyPlaygroundImportMapOverride,
@@ -26,7 +26,10 @@ describe('LocalSandbox', () => {
 		await preloadLocalPlayground();
 	}, 20_000);
 	afterEach(() => clearPlaygroundMaps());
-	beforeEach(() => clearRemoteModuleCache());
+	beforeEach(() => {
+		clearRemoteModuleCache();
+		clearRemoteLoaderPool();
+	});
 
 	it('runs the injected handler without requesting preview height', async () => {
 		const service = createLocalPlayground({
@@ -481,6 +484,41 @@ import { label, state } from 'lodash-es';
 		} finally {
 			wrappers.forEach(wrapper => wrapper.unmount());
 			fetchRequest.mockRestore();
+		}
+	});
+
+	it('executes shared modules once per page unless a preview is isolated or refreshed', async () => {
+		const defaults = createBuiltinImports();
+		const fetchRequest = vi.spyOn(globalThis, 'fetch').mockImplementation(async url => ({
+			ok: true,
+			text: async () => url === defaults.vue
+				? previewVueSource
+				: `
+				import { ref } from 'vue';
+				globalThis.__sharedExecutions = (globalThis.__sharedExecutions || 0) + 1;
+				export const state = ref(0);`
+		} as Response));
+		const app = `<script setup>
+import { state } from 'lodash-es';
+</script><template><button @click="state++">{{ state }}</button></template>`;
+		const wrappers = [{}, {}, { isolate: true }].map(options => mount(LocalSandbox, {
+			props: { files: { 'App.vue': app }, entry: 'App.vue', options },
+			attachTo: document.body
+		}));
+		const labels = () => wrappers.map(wrapper => wrapper.get('button').text());
+		const host = globalThis as { __sharedExecutions?: number };
+		try {
+			await vi.waitFor(() => expect(labels()).toEqual(['0', '0', '0']));
+			expect(host.__sharedExecutions).toBe(2);
+			await wrappers[0].get('button').trigger('click');
+			await vi.waitFor(() => expect(labels()).toEqual(['1', '1', '0']));
+			(wrappers[1].vm as unknown as { refresh: () => void }).refresh();
+			await vi.waitFor(() => expect(labels()).toEqual(['1', '0', '0']));
+			expect(host.__sharedExecutions).toBe(3);
+		} finally {
+			wrappers.forEach(wrapper => wrapper.unmount());
+			fetchRequest.mockRestore();
+			delete host.__sharedExecutions;
 		}
 	});
 

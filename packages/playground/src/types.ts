@@ -113,6 +113,11 @@ export type PlaygroundOptions = Omit<Partial<StoreState>,
 	 * `files` / `mainFile` 仍由 playground 自己管理。
 	 */
 	builtinImportMap?: ImportMap;
+	/**
+	 * local 预览默认与同页其它预览共享已执行的外部模块（如 `@deot/vc` 只执行一次）。
+	 * 示例会改写模块的全局配置（如 `VcInstance.configure`）时设为 `true`，单独执行一份。
+	 */
+	isolate?: boolean;
 };
 
 export type PlaygroundPreviewOptions = SandboxProps['previewOptions'];
@@ -131,8 +136,8 @@ export interface PlaygroundOverlayContext {
 	 */
 	element: HTMLElement;
 	/**
-	 * 本次运行加载的外部模块，键为模块名（如 `@deot/vc`）。local 预览每次运行都会重新执行这些模块，
-	 * 因此这里的配置只影响当前预览。
+	 * 本次运行加载的外部模块，键为模块名（如 `@deot/vc`）。同页带适配器的移动端预览共享一份模块实例，
+	 * 适配器会在预览运行时和用户开始操作该预览时再次调用，因此全局配置总是指向正在操作的预览。
 	 */
 	modules: Readonly<Record<string, unknown>>;
 }

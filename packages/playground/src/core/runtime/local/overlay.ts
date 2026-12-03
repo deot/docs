@@ -8,6 +8,11 @@ export const PREVIEW_ADOPTED_ATTR = 'data-docs-playground-adopted';
 export interface PreviewOverlayController {
 	/** 调用站点适配器。返回的清理函数会在 `teardown` 时执行。 */
 	setup: (modules: Readonly<Record<string, unknown>>) => void;
+	/**
+	 * 同页预览共享模块实例时，适配器写入的全局配置（如弹层挂载点）只能指向一个预览。
+	 * 用户操作本预览时调用：若当前生效的不是本预览，就用上次的模块重新执行适配器。
+	 */
+	activate: () => void;
 	/** 根变量变化时同步到认领的节点。 */
 	updateVars: (vars: Record<string, string> | undefined) => void;
 	/** 清理适配器、清空挂载节点，移除仍然挂在 body 上的认领节点。 */
@@ -15,6 +20,9 @@ export interface PreviewOverlayController {
 	/** 停止观察 body。 */
 	dispose: () => void;
 }
+
+/** 当前适配器配置指向的预览。 */
+let activeController: PreviewOverlayController | null = null;
 
 const applyVars = (element: HTMLElement, vars: Record<string, string> | undefined, previous: Set<string>) => {
 	for (const name of previous) {
@@ -45,6 +53,7 @@ export const createPreviewOverlay = (options: {
 	let vars: Record<string, string> | undefined;
 	let names = new Set<string>();
 	let cleanup: (() => void) | undefined;
+	let lastModules: Readonly<Record<string, unknown>> | undefined;
 
 	const adopt = (node: HTMLElement) => {
 		if (adopted.has(node) || node.hasAttribute(PREVIEW_ADOPTED_ATTR)) return;
@@ -69,15 +78,25 @@ export const createPreviewOverlay = (options: {
 			});
 	observer?.observe(document.body, { childList: true });
 
-	return {
+	const runAdapter = (modules: Readonly<Record<string, unknown>>) => {
+		lastModules = modules;
+		activeController = controller;
+		if (typeof adapter?.setup !== 'function') return;
+		try {
+			const result = adapter.setup({ element, modules });
+			cleanup = typeof result === 'function' ? result : cleanup;
+		} catch (error) {
+			options.onError?.(error);
+		}
+	};
+
+	const controller: PreviewOverlayController = {
 		setup(modules) {
-			if (typeof adapter?.setup !== 'function') return;
-			try {
-				const result = adapter.setup({ element, modules });
-				cleanup = typeof result === 'function' ? result : undefined;
-			} catch (error) {
-				options.onError?.(error);
-			}
+			runAdapter(modules);
+		},
+		activate() {
+			if (activeController === controller || !lastModules) return;
+			runAdapter(lastModules);
 		},
 		updateVars(next) {
 			for (const node of adopted) applyVars(node, next, names);
@@ -87,6 +106,8 @@ export const createPreviewOverlay = (options: {
 		teardown() {
 			const current = cleanup;
 			cleanup = undefined;
+			lastModules = undefined;
+			if (activeController === controller) activeController = null;
 			try {
 				current?.();
 			} catch (error) {
@@ -98,6 +119,8 @@ export const createPreviewOverlay = (options: {
 		},
 		dispose() {
 			observer?.disconnect();
+			if (activeController === controller) activeController = null;
 		}
 	};
+	return controller;
 };

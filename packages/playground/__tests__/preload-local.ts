@@ -11,6 +11,8 @@ export const preloadLocalPlayground = async () => {
 		import('../src/core/runtime/local/linker'),
 		import('../src/core/runtime/local/modules'),
 		import('../src/core/runtime/local/compile/files'),
-		import('../src/core/runtime/local/remote')
+		import('../src/core/runtime/local/remote'),
+		// iframe 运行时按需加载；预先加载后 Runtime 与弹窗可同步创建 store 并挂载 Sandbox。
+		import('../src/core/runtime/repl-loader').then(module => module.loadReplRuntime())
 	]);
 };

@@ -63,8 +63,9 @@
 								:clear-console="clearConsole"
 								@error="handleLocalError"
 							/>
-							<Sandbox
-								v-else-if="store"
+							<component
+								:is="Sandbox"
+								v-else-if="store && Sandbox"
 								:key="sandboxKey"
 								ref="sandboxRef"
 								:store="store"
@@ -83,7 +84,6 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue';
 import { Scroller } from '@deot/vc';
 import { useLocale } from '@deot/docs-locale';
-import { Sandbox } from '@vue/repl';
 import type { Store } from '@vue/repl';
 import type {
 	PlaygroundFiles,
@@ -103,8 +103,11 @@ import { useSandboxTheme } from '../theme';
 import { usePreviewHeightBridge } from '../height-bridge';
 import RuntimeToolbar from '../toolbar.vue';
 import { PLAYGROUND_RUNTIME_CANVAS_BACKGROUND } from '../../store';
+import { getLoadedReplRuntime } from '../repl-loader';
 
 const LocalSandbox = defineAsyncComponent(() => import('../local/local-sandbox.vue'));
+// 传入 store 时 iframe 运行时已由 Runtime 加载，这里只取用，不再静态引入 @vue/repl。
+const Sandbox = getLoadedReplRuntime()?.Sandbox;
 
 const props = withDefaults(defineProps<{
 	store: Store | null;

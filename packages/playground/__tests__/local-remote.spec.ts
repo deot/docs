@@ -1,6 +1,13 @@
 import * as Vue from 'vue';
 import { createBuiltinImports } from '../src/cdn';
-import { clearRemoteModuleCache, createRemoteLoader } from '../src/core/runtime/local/remote';
+import {
+	acquireRemoteLoader,
+	clearRemoteLoaderPool,
+	clearRemoteModuleCache,
+	createRemoteLoader,
+	createRemoteLoaderKey
+} from '../src/core/runtime/local/remote';
+import type { RemoteLoader } from '../src/core/runtime/local/remote';
 import * as Sucrase from 'sucrase';
 
 describe('local remote modules', () => {
@@ -370,5 +377,39 @@ describe('local remote modules', () => {
 		const broken = createRemoteLoader({}, { vue: Vue, vueRouter: {} });
 		await expect(broken.load(brokenUrl)).rejects.toThrow('https://cdn.jsdelivr.net/npm/missing-pkg/+esm');
 		await expect(loader.load('https://example.test/missing.js')).rejects.toThrow('404');
+	});
+
+	describe('loader pool', () => {
+		const fakeLoader = () => ({ load: vi.fn(), loadModule: vi.fn() }) as unknown as RemoteLoader;
+		afterEach(() => clearRemoteLoaderPool());
+
+		it('builds keys independent of import order and separated by scope', () => {
+			const overrides = new Set(['b', 'a']);
+			const key = createRemoteLoaderKey({ a: '1', b: '2' }, overrides, 'https://cdn.test');
+			expect(createRemoteLoaderKey({ b: '2', a: '1' }, new Set(['a', 'b']), 'https://cdn.test')).toBe(key);
+			expect(createRemoteLoaderKey({ a: '1', b: '2' }, overrides, 'https://cdn.test', 'overlay')).not.toBe(key);
+			expect(createRemoteLoaderKey({ a: '1', b: '3' }, overrides, 'https://cdn.test')).not.toBe(key);
+		});
+
+		it('shares one loader per key and evicts only unused groups beyond the limit', () => {
+			const create = vi.fn(fakeLoader);
+			const first = acquireRemoteLoader('shared', create);
+			const second = acquireRemoteLoader('shared', create);
+			expect(second.loader).toBe(first.loader);
+			expect(create).toHaveBeenCalledTimes(1);
+
+			first.release();
+			first.release();
+			second.release();
+			// 无人使用但仍在 LRU 限额内：切回时复用。
+			expect(acquireRemoteLoader('shared', create).loader).toBe(first.loader);
+
+			const held = acquireRemoteLoader('held', create);
+			['a', 'b', 'c', 'd', 'e'].forEach(key => acquireRemoteLoader(key, create).release());
+			expect(acquireRemoteLoader('held', create).loader).toBe(held.loader);
+			const before = create.mock.calls.length;
+			acquireRemoteLoader('a', create);
+			expect(create).toHaveBeenCalledTimes(before + 1);
+		});
 	});
 });

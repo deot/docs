@@ -17,7 +17,7 @@
 			>{{ errorText }}</pre>
 			<div class="docs-playground-runtime__viewport" :style="viewportStyle">
 				<LocalSandbox
-					v-if="local"
+					v-if="local && previewVisible"
 					ref="sandboxRef"
 					:files="files"
 					:entry="entry"
@@ -28,8 +28,9 @@
 					:auto-height="!mobile && !getViewportHeight(viewport)"
 					@error="handleLocalError"
 				/>
-				<Sandbox
-					v-else-if="store && storeReady"
+				<component
+					:is="repl.Sandbox"
+					v-else-if="repl && store && storeReady"
 					ref="sandboxRef"
 					:store="store"
 					:auto-store-init="false"
@@ -85,7 +86,7 @@
 					<div class="docs-playground-runtime__viewport-stage" :style="stageStyle">
 						<div class="docs-playground-runtime__viewport" :style="viewportStyle">
 							<LocalSandbox
-								v-if="local"
+								v-if="local && previewVisible"
 								:key="sandboxKey"
 								ref="sandboxRef"
 								:files="files"
@@ -99,8 +100,9 @@
 								:overlay="overlay"
 								@error="handleLocalError"
 							/>
-							<Sandbox
-								v-else-if="store && storeReady"
+							<component
+								:is="repl.Sandbox"
+								v-else-if="repl && store && storeReady"
 								:key="sandboxKey"
 								ref="sandboxRef"
 								:store="store"
@@ -135,9 +137,9 @@
 	</div>
 </template>
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { useLocale } from '@deot/docs-locale';
-import { Sandbox } from '@vue/repl';
+import type { ReplStore } from '@vue/repl';
 import { Editor } from '../../editor';
 import type { EditorFilesChangeAction } from '../../editor';
 import PlaygroundIcon from '../../icon';
@@ -182,9 +184,7 @@ import {
 	getViewportWidth
 } from './viewport';
 import {
-	createReplFile,
 	createRuntimePreviewOptions,
-	createRuntimeStore,
 	PLAYGROUND_RUNTIME_CANVAS_BACKGROUND,
 	PREVIEW_SCROLL_RESET_CODE,
 	PREVIEW_SCROLLER_IMPORT_CODE,
@@ -202,6 +202,9 @@ import {
 	resolvePreviewRootVars
 } from './preview-variables';
 import { usePreviewRootVars } from './use-preview-root-vars';
+import { observePreviewVisibility } from './visibility';
+// iframe Sandbox 与 SFC 编译器只在 local: false 时才需要，不进入首屏包。
+import { getLoadedReplRuntime, loadReplRuntime, type ReplRuntime } from './repl-loader';
 
 const props = withDefaults(defineProps<PlaygroundFilesProps & Partial<PlaygroundViewsProps> & {
 	options: PlaygroundOptions;
@@ -344,8 +347,28 @@ const popupPreviewOptions = computed(() => mergePreviewOptions(
 const env = (import.meta as ImportMeta & { env: { MODE?: string } }).env;
 const clearConsole = env.MODE !== 'development';
 const copyValue = computed(() => props.files[props.entry] || '');
-const store = props.local ? null : createRuntimeStore(props.files, props.entry, props.options);
-const storeReady = computed(() => store && !store.loading && Object.values(store.files).every(file => (
+const repl = shallowRef<ReplRuntime | null>(null);
+const store = shallowRef<ReplStore | null>(null);
+const createStore = (runtime: ReplRuntime) => {
+	repl.value = runtime;
+	store.value ??= runtime.createRuntimeStore(props.files, props.entry, props.options);
+	return store.value;
+};
+/**
+ * 预览进入视口或打开弹窗时才创建 iframe store；运行时已加载时同步创建。
+ * @returns 当前预览的 store。
+ */
+const ensureStore = () => {
+	const loaded = getLoadedReplRuntime();
+	return loaded ? Promise.resolve(createStore(loaded)) : loadReplRuntime().then(createStore);
+};
+/** 进入视口（或其附近）后才挂载预览；无 IntersectionObserver 的环境立即挂载。 */
+const previewVisible = ref(typeof IntersectionObserver === 'undefined');
+let stopVisibility: (() => void) | undefined;
+watch(previewVisible, (visible) => {
+	if (visible && !props.local) void ensureStore();
+}, { immediate: true });
+const storeReady = computed(() => !!store.value && !store.value.loading && Object.values(store.value.files).every(file => (
 	isIgnoredFilename(file.filename) || !/\.(?:vue|[jt]sx?|json|s[ac]ss)$/.test(file.filename)
 	|| !file.code.trim() || !!file.compiled.js
 )));
@@ -361,7 +384,7 @@ const runtimeError = useSandboxRuntimeErrorGuard(sandboxRef);
 useSandboxTheme(sandboxRef);
 const compileErrorText = computed(() => {
 	if (props.local) return localError.value.compile;
-	return (store?.errors || [])
+	return (store.value?.errors || [])
 		.map(toErrorText)
 		.filter(Boolean)
 		.join('\n');
@@ -539,35 +562,36 @@ const handleFilesChange = (
 	syncedFiles = { ...files };
 	syncedEntry = entry;
 	const apply = () => {
-		if (store) {
+		const replStore = store.value;
+		if (replStore && repl.value) {
 			switch (action.type) {
 				case 'update': {
-					const file = store.files[toReplFilename(action.filename)];
+					const file = replStore.files[toReplFilename(action.filename)];
 					if (file) file.code = files[action.filename];
 					break;
 				}
 				case 'create':
-					store.addFile(createReplFile(action.filename, files[action.filename]));
+					replStore.addFile(repl.value.createReplFile(action.filename, files[action.filename]));
 					break;
 				case 'rename':
-					store.renameFile(
+					replStore.renameFile(
 						toReplFilename(action.previousFilename),
 						toReplFilename(action.filename)
 					);
 					break;
 				case 'delete':
-					store.setActive(toReplFilename(entry));
-					delete store.files[toReplFilename(action.filename)];
+					replStore.setActive(toReplFilename(entry));
+					delete replStore.files[toReplFilename(action.filename)];
 					break;
 				case 'entry':
-					store.mainFile = toReplFilename(entry);
-					store.setActive(toReplFilename(entry));
+					replStore.mainFile = toReplFilename(entry);
+					replStore.setActive(toReplFilename(entry));
 					break;
 			}
 		}
 		emit('files-change', files, entry, action);
 	};
-	if (store) whenSassReady(files, apply);
+	if (store.value) whenSassReady(files, apply);
 	else apply();
 };
 
@@ -577,11 +601,11 @@ const handleEditor = () => {
 		entry: props.entry,
 		locale: locale.value,
 		getCodeErrors: () => {
-			if (!props.local) return store?.errors || [];
+			if (!props.local) return store.value?.errors || [];
 			return localError.value.compile ? [localError.value.compile] : [];
 		},
 		onFilesChange: handleFilesChange,
-		onActiveChange: (filename: string) => store?.setActive(toReplFilename(filename))
+		onActiveChange: (filename: string) => store.value?.setActive(toReplFilename(filename))
 	});
 };
 const handleInlineRefresh = () => {
@@ -592,14 +616,15 @@ const handleInlineRefresh = () => {
 const handleClosePopup = () => {
 	Alone.destroy();
 };
-const handleOpenPopup = () => {
+const handleOpenPopup = async () => {
+	if (!props.local) await ensureStore();
 	Alone.popup({
 		local: props.local,
 		files: props.files,
 		entry: props.entry,
 		options: props.options,
 		previewScroller: props.previewScroller,
-		store,
+		store: store.value,
 		copyValue: copyValue.value,
 		title: props.title,
 		viewport: props.viewport,
@@ -621,22 +646,30 @@ watch(() => props.files, (files) => {
 	syncedEntry = props.entry;
 	runtimeError.value = '';
 	localError.value = { compile: '', runtime: '' };
-	if (store) void store.setFiles(files, props.entry);
+	if (store.value) void store.value.setFiles(files, props.entry);
 }, { deep: true });
 
 watch(() => props.entry, (entry) => {
 	if (!entry || entry === syncedEntry) return;
 	syncedEntry = entry;
-	if (!store) return;
-	store.mainFile = toReplFilename(entry);
-	store.setActive(toReplFilename(entry));
+	if (!store.value) return;
+	store.value.mainFile = toReplFilename(entry);
+	store.value.setActive(toReplFilename(entry));
 });
 
 watch(() => props.activeView, (view) => {
 	if (view !== 'runtime') handleClosePopup();
 });
 
+onMounted(() => {
+	if (previewVisible.value) return;
+	stopVisibility = observePreviewVisibility(runtimeRoot.value, () => {
+		previewVisible.value = true;
+	});
+});
+
 onBeforeUnmount(() => {
+	stopVisibility?.();
 	window.removeEventListener('message', handleBridgeMessage);
 	window.removeEventListener('resize', syncFrozenExpandedHeight);
 	handleClosePopup();

@@ -596,7 +596,7 @@ const rows = Array.from({ length: 24 }, (_, index) => index + 1);
 
 local 移动端分栏会把预览区作为 `position: fixed` 的包含块，并在预览区内、滚动区外提供一个弹层节点，带着预览根的 CSS 变量（如 `--vc-rem`）和样式作用域。示例里通过 `inject('docs:playground').overlay` 拿到它，可以直接写 `<Teleport :to="playground.overlay">`。
 
-命令式弹层没有组件上下文，由站点配置 `components.playground.overlay.setup` 接入。它在外部模块加载完、示例代码执行前调用；local 预览每次运行都会重新执行一份外部模块，所以配置只影响当前预览。返回的函数在重新运行、切换示例和卸载时调用：
+命令式弹层没有组件上下文，由站点配置 `components.playground.overlay.setup` 接入。它在外部模块加载完、示例代码执行前调用；同页带适配器的移动端预览共享一份外部模块，用户开始操作另一个预览时会再调用一次，所以全局配置总是指向正在操作的预览。会改写模块全局配置的示例可写 `options: { isolate: true }` 单独执行一份。返回的函数在重新运行、切换示例和卸载时调用：
 
 ```js
 window.$docs = {

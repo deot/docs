@@ -84,4 +84,50 @@ describe('local preview overlay', () => {
 		createPreviewOverlay({ scope: 'two', element }).setup({});
 		overlay.dispose();
 	});
+
+	it('re-points a shared adapter to the preview the user starts using', () => {
+		const calls: string[] = [];
+		const adapter = {
+			setup: ({ element }: { element: HTMLElement }) => {
+				calls.push(element.id);
+				return () => calls.push(`cleanup:${element.id}`);
+			}
+		};
+		const one = Object.assign(document.createElement('div'), { id: 'one' });
+		const two = Object.assign(document.createElement('div'), { id: 'two' });
+		const first = createPreviewOverlay({ scope: 'one', element: one, adapter });
+		const second = createPreviewOverlay({ scope: 'two', element: two, adapter });
+		const modules = { '@deot/vc': {} };
+
+		first.activate();
+		expect(calls).toEqual([]);
+		first.setup(modules);
+		second.setup(modules);
+		expect(calls).toEqual(['one', 'two']);
+
+		second.activate();
+		first.activate();
+		first.activate();
+		expect(calls).toEqual(['one', 'two', 'one']);
+
+		first.teardown();
+		expect(calls).toEqual(['one', 'two', 'one', 'cleanup:one']);
+		first.activate();
+		second.activate();
+		expect(calls).toEqual(['one', 'two', 'one', 'cleanup:one', 'two']);
+		first.dispose();
+		second.dispose();
+	});
+
+	it('runs the activity callback on every interaction', () => {
+		const root = document.createElement('div');
+		const onActive = vi.fn();
+		const stop = trackPreviewActivity('one', root, onActive);
+		root.dispatchEvent(new Event('pointerdown'));
+		root.dispatchEvent(new Event('focusin'));
+		expect(onActive).toHaveBeenCalledTimes(2);
+		stop();
+		root.dispatchEvent(new Event('pointerdown'));
+		expect(onActive).toHaveBeenCalledTimes(2);
+	});
 });

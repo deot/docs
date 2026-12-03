@@ -4,7 +4,7 @@ import { parse } from 'vue/compiler-sfc';
 import { File as ReplFile } from '@vue/repl';
 import { SASS_CDN_URL } from '../src/cdn';
 import { DEFAULT_CDN_URL } from '../src/constants';
-import { createRuntimeStore } from '../src/core/store';
+import { createRuntimeStore } from '../src/core/repl-store';
 import {
 	applyStandaloneScss,
 	compileScssSource,

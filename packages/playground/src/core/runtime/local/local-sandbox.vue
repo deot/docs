@@ -65,7 +65,7 @@ import { PREVIEW_STYLE_SCOPE_ATTR } from './compile/style-scope';
 import { formatPlaygroundRuntimeError } from './format-error';
 import { linkPlayground } from './linker';
 import { loadLocalModules } from './modules';
-import { createRemoteLoader } from './remote';
+import { acquireRemoteLoader, createRemoteLoader, createRemoteLoaderKey } from './remote';
 import { collectBareSpecifiers, collectReachableFilenames } from './compile/files';
 
 const props = withDefaults(defineProps<{
@@ -111,6 +111,9 @@ const messageSource = shallowRef<Window | null>(null);
 let port: LocalPreviewPort | null = null;
 let previewApp: App<Element> | null = null;
 let releaseStyles: (() => void) | undefined;
+let releaseLoader: (() => void) | undefined;
+/** 手动刷新次数；大于 0 后本预览不再与他人共享模块实例。 */
+let freshRuns = 0;
 let version = 0;
 let pendingMount: {
 	component: Component;
@@ -300,12 +303,23 @@ const run = async () => {
 		);
 		specifiers.push('vue');
 		if (props.previewScroller === true) specifiers.push('@deot/vc');
-		const remote = createRemoteLoader(
-			imports,
-			{ vue: Vue, vueRouter: VueRouter },
-			overrides,
-			props.options.cdnURL
+		// 同页预览共享已执行的模块；带弹层适配器的移动端预览单独成组。
+		// `isolate` 或手动刷新后改用本预览私有的一份，刷新仍能得到干净的模块状态。
+		const scope = props.options.isolate || freshRuns
+			? `${styleId}:${freshRuns}`
+			: props.mobile && props.overlay ? 'overlay' : '';
+		const acquired = acquireRemoteLoader(
+			createRemoteLoaderKey(imports, overrides, props.options.cdnURL, scope),
+			() => createRemoteLoader(
+				imports,
+				{ vue: Vue, vueRouter: VueRouter },
+				overrides,
+				props.options.cdnURL
+			)
 		);
+		releaseLoader?.();
+		releaseLoader = acquired.release;
+		const remote = acquired.loader;
 		const loaded = await loadLocalModules(
 			specifiers,
 			imports,
@@ -361,7 +375,9 @@ const handleBridgeLoad = () => {
 };
 
 onMounted(() => {
-	if (containerEl.value) stopActivity = trackPreviewActivity(styleId, containerEl.value);
+	if (containerEl.value) {
+		stopActivity = trackPreviewActivity(styleId, containerEl.value, () => overlayController?.activate());
+	}
 	stopErrors = registerPreviewErrors(styleId, appendRuntimeError);
 	syncOverlay();
 	void run();
@@ -396,6 +412,7 @@ onBeforeUnmount(() => {
 	stopActivity?.();
 	stopErrors?.();
 	releaseStyles?.();
+	releaseLoader?.();
 });
 
 defineExpose({
@@ -404,6 +421,7 @@ defineExpose({
 	messageSource,
 	local: true,
 	refresh: () => {
+		freshRuns += 1;
 		void run();
 	}
 });

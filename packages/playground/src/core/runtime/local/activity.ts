@@ -47,10 +47,14 @@ const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'focusin'] as const;
  * 监听预览根上的操作。
  * @param scope 预览的样式作用域 id。
  * @param root 预览根。
+ * @param onActive 每次操作时额外调用，例如把共享模块的弹层配置切到本预览。
  * @returns 取消监听。
  */
-export const trackPreviewActivity = (scope: string, root: HTMLElement) => {
-	const handler = () => markPreviewActive(scope);
+export const trackPreviewActivity = (scope: string, root: HTMLElement, onActive?: () => void) => {
+	const handler = () => {
+		markPreviewActive(scope);
+		onActive?.();
+	};
 	for (const type of ACTIVITY_EVENTS) root.addEventListener(type, handler, true);
 	return () => {
 		for (const type of ACTIVITY_EVENTS) root.removeEventListener(type, handler, true);

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
 import { cdnModuleName, createBuiltinImports, createBuiltinStyles, createCdnResolver, resolveCdnURL } from '../src/cdn';
-import { createRuntimePreviewOptions, createRuntimeStore } from '../src/core/store';
+import { createRuntimePreviewOptions } from '../src/core/store';
+import { createRuntimeStore } from '../src/core/repl-store';
 import { createRemoteLoader } from '../src/core/runtime/local/remote';
 import { loadSass, setSassLoader } from '../src/core/scss';
 

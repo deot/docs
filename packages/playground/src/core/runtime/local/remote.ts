@@ -1,9 +1,7 @@
-import { transform } from 'sucrase';
 import { init, parse } from 'es-module-lexer';
 import { cdnModuleName, createCdnResolver, resolveNpmImport } from '../../../cdn';
 import { isRelativeSpecifier } from './compile/files';
 import { usesHostRuntime, resolveHostModule, resolveImportTarget, toHostModule } from './modules';
-import { rewriteImportMeta } from './compile/script';
 
 export interface RemoteBuiltins {
 	vue: unknown;
@@ -33,7 +31,12 @@ const prepareRemoteSource = async (url: string): Promise<RemoteSource> => {
 	const response = await fetch(url);
 	if (!response.ok) throw new Error(`${response.status} ${url}`);
 	const text = await response.text();
-	await init();
+	// sucrase 与编译器只有真正下载远程模块时才需要，不进入首屏包。
+	const [{ transform }, { rewriteImportMeta }] = await Promise.all([
+		import('sucrase'),
+		import('./compile/script'),
+		init()
+	]);
 	const [specifiers] = parse(text);
 	// 按语法位置替换 import()，避免误改字符串、注释或对象的 import 方法。
 	let source = text;
@@ -199,4 +202,68 @@ export const createRemoteLoader = (
 		return requireFrom(from)(id);
 	};
 	return { load, loadModule };
+};
+
+export type RemoteLoader = ReturnType<typeof createRemoteLoader>;
+
+interface PooledRemoteLoader {
+	loader: RemoteLoader;
+	refs: number;
+}
+
+/** 没有预览在用时仍保留的 loader 组数，SPA 切回同类页面可直接复用已执行的模块。 */
+const REMOTE_LOADER_POOL_LIMIT = 4;
+const loaderPool = new Map<string, PooledRemoteLoader>();
+
+export const clearRemoteLoaderPool = () => loaderPool.clear();
+
+const trimLoaderPool = () => {
+	for (const [key, entry] of loaderPool) {
+		if (loaderPool.size <= REMOTE_LOADER_POOL_LIMIT) return;
+		if (!entry.refs) loaderPool.delete(key);
+	}
+};
+
+/**
+ * 生成 loader 共享键：地址表、显式覆盖与 CDN 相同的预览共用同一份已执行模块。
+ * @param imports 合并后的 import map。
+ * @param overrides 显式配置的模块名。
+ * @param cdnURL 实例 CDN。
+ * @param scope 额外隔离维度；不同 scope 互不共享模块实例。
+ * @returns 稳定的共享键。
+ */
+export const createRemoteLoaderKey = (
+	imports: Record<string, string>,
+	overrides: ReadonlySet<string>,
+	cdnURL = '',
+	scope = ''
+) => JSON.stringify([
+	scope,
+	cdnURL,
+	Object.entries(imports).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+	[...overrides].sort()
+]);
+
+/**
+ * 从页面级池中取 loader：同键的预览共享下载、转换和执行结果，第三方模块每页只执行一次。
+ * @param key `createRemoteLoaderKey` 的结果。
+ * @param create 池中没有时创建 loader。
+ * @returns loader 与释放函数；释放后无人使用的旧组按 LRU 淘汰。
+ */
+export const acquireRemoteLoader = (key: string, create: () => RemoteLoader) => {
+	const entry = loaderPool.get(key) || { loader: create(), refs: 0 };
+	loaderPool.delete(key);
+	loaderPool.set(key, entry);
+	entry.refs += 1;
+	trimLoaderPool();
+	let released = false;
+	return {
+		loader: entry.loader,
+		release: () => {
+			if (released) return;
+			released = true;
+			entry.refs -= 1;
+			trimLoaderPool();
+		}
+	};
 };

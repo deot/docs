@@ -1294,6 +1294,33 @@ describe('Playground', () => {
 		wrapper.unmount();
 	});
 
+	it('creates the iframe store and sandbox only after the preview nears the viewport', async () => {
+		const observers: Array<(entries: Array<{ isIntersecting: boolean }>) => void> = [];
+		vi.stubGlobal('IntersectionObserver', class {
+			constructor(callback: (entries: Array<{ isIntersecting: boolean }>) => void) {
+				observers.push(callback);
+			}
+
+			observe() {}
+
+			disconnect() {}
+		});
+		try {
+			const wrapper = mountPlayground({ props: { modelValue: '<template>lazy</template>' } });
+			expect(observers).toHaveLength(1);
+			expect(useStore).not.toHaveBeenCalled();
+			expect(wrapper.find('.sandbox').exists()).toBe(false);
+
+			observers[0]([{ isIntersecting: true }]);
+			await nextTick();
+			await nextTick();
+			expect(useStore).toHaveBeenCalledTimes(1);
+			expect(wrapper.find('.sandbox').exists()).toBe(true);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it('orders views, lazily creates the sandbox and retains it after switching', async () => {
 		const wrapper = mountPlayground({
 			props: {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { createRuntimeStore } from '../src/core/store';
+import { createRuntimeStore } from '../src/core/repl-store';
 import { resolveReplImports } from '../src/core/repl-modules';
 import { watch } from 'vue';
 
