@@ -113,6 +113,28 @@ describe('idle resource prefetch', () => {
 		stop();
 	});
 
+	it('passes the current language to every plan run', async () => {
+		build.mockResolvedValue({ collector: { identities: new Map() }, results: [] });
+		let lang = 'en-US';
+		const stop = IdlePrefetch.start(config(), window, () => lang);
+		await flushPromises();
+		expect(build).toHaveBeenLastCalledWith(expect.objectContaining({
+			graphFirst: true,
+			lang: 'en-US'
+		}));
+		lang = 'zh-CN';
+		window.dispatchEvent(new Event('online'));
+		await flushPromises();
+		stop();
+		// 没有失败资源时 online 不会重跑；语言仅在每轮开始时读取。
+		expect(build).toHaveBeenCalledOnce();
+
+		const stopDefault = IdlePrefetch.start(config());
+		await flushPromises();
+		expect(build).toHaveBeenLastCalledWith(expect.objectContaining({ lang: undefined }));
+		stopDefault();
+	});
+
 	it('retries only failed and newly discovered resources after reconnecting', async () => {
 		const ready = identity('./ready.md');
 		const failed = identity('./failed.md');

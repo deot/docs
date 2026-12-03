@@ -124,7 +124,11 @@ export const bootstrap = async (config?: DocsConfig) => {
 					stopPrefetch?.();
 					stopPrefetch = undefined;
 				} else {
-					stopPrefetch ??= Resource.prefetch.start(config);
+					stopPrefetch ??= Resource.prefetch.start(
+						config,
+						window,
+						() => String(router.currentRoute.value.params.lang || '') || undefined
+					);
 				}
 			};
 			syncPrefetch(router.currentRoute.value);

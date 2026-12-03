@@ -65,11 +65,13 @@ export class IdlePrefetchScheduler {
 	 * 创建自动空闲预加载会话。首轮立即等待浏览器空闲；失败资源在 online 后继续补齐。
 	 * @param config 当前站点配置。
 	 * @param target 用于注册 idle、timer 和 online 的窗口，测试时可注入。
+	 * @param getLanguage 返回当前界面语言，每轮计划开始时读取，使其资源最先下载。
 	 * @returns 取消空闲回调、联网监听和当前预加载 consumer 的函数。
 	 */
 	start(
 		config: DocsConfig,
-		target: IdleWindow = window
+		target: IdleWindow = window,
+		getLanguage?: () => string | undefined
 	) {
 		const options = this.normalizeOptions(config.prefetch);
 		if (!options) return () => undefined;
@@ -171,7 +173,12 @@ export class IdlePrefetchScheduler {
 			running = true;
 			retryRequested = false;
 			try {
-				await this.plan.build({ config, graphFirst: true, prefetchResources });
+				await this.plan.build({
+					config,
+					graphFirst: true,
+					lang: getLanguage?.(),
+					prefetchResources
+				});
 				needsRetry = failed.size > 0;
 			} catch (reason) {
 				if ((reason as Error)?.name !== 'AbortError') needsRetry = true;

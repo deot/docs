@@ -225,10 +225,19 @@ export interface TextResponse {
 	lastModified?: string;
 }
 
+export interface TextRequestOptions {
+	/**
+	 * 接受同一 URL 最近 settled 的响应而不再发请求。`true` 使用默认窗口
+	 * （30 秒），数字表示窗口毫秒数。加载与预加载开启，显式重新校验关闭。
+	 */
+	reuse?: boolean | number;
+}
+
 export type ResourceRequest = (
 	url: string,
 	headers: Record<string, string>,
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	options?: TextRequestOptions
 ) => Promise<TextResponse>;
 
 export interface ResourceMutationToken {

@@ -36,12 +36,24 @@ interface PendingRequest {
 	consumers: Set<symbol>;
 	settled: boolean;
 	priority: number;
+	/**
+	 * 该 attempt 是否可能直接采用传输层最近 settled 的响应。
+	 */
+	reuse: boolean;
 	promote: (priority: number) => void;
+}
+
+/**
+ * Gateway 内部请求选项。`reuse` 只由 load/prefetch 开启：它们只需要“足够新”
+ * 的内容；显式 revalidate、轮询与 SSE 尾随校验必须真正访问服务器。
+ */
+interface InternalLoadOptions extends ResourceLoadOptions {
+	reuse?: boolean;
 }
 
 interface TrailingRequest {
 	identity: ResourceIdentity;
-	options: ResourceLoadOptions;
+	options: InternalLoadOptions;
 	prefetch: boolean;
 	promise: Promise<ResourceContentRecord>;
 	resolve: (record: ResourceContentRecord) => void;
@@ -114,7 +126,12 @@ export class ResourceGateway {
 
 	// 将网络校验加入队列，并在其生命周期持久化后才返回结果。
 	revalidate(identity: ResourceIdentity, options: ResourceLoadOptions = {}) {
-		return this.revalidateInternal(identity, options, false, options.trailing === true);
+		return this.revalidateInternal(
+			identity,
+			{ ...options, reuse: false },
+			false,
+			options.trailing === true
+		);
 	}
 
 	// 入队前标记热资源，使 SSE 能在资源未展示时继续维护它们。
@@ -126,7 +143,8 @@ export class ResourceGateway {
 		return Promise.allSettled(identities.map(identity => (
 			this.revalidateInternal(identity, {
 				priority: options.priority ?? 25,
-				signal: options.signal
+				signal: options.signal,
+				reuse: true
 			}, true, false)
 		)));
 	}
@@ -278,9 +296,10 @@ export class ResourceGateway {
 
 	private async loadInternal(
 		identity: ResourceIdentity,
-		options: ResourceLoadOptions,
+		loadOptions: ResourceLoadOptions,
 		prefetch: boolean
 	): Promise<ResourceContentRecord> {
+		const options: InternalLoadOptions = { ...loadOptions, reuse: true };
 		const key = resourceIdentityKey(identity);
 		await this.deletionBarrier;
 		const token = this.getMutationToken(key);
@@ -311,14 +330,17 @@ export class ResourceGateway {
 	 */
 	private revalidateInternal(
 		identity: ResourceIdentity,
-		options: ResourceLoadOptions,
+		options: InternalLoadOptions,
 		prefetch: boolean,
 		trailing: boolean
 	) {
 		const key = resourceIdentityKey(identity);
 		const shared = this.pending.get(key);
 		if (shared) {
-			if (trailing) return this.queueTrailing(identity, options, prefetch);
+			// 可复用 attempt 的结果可能早于本次调用；要求真正校验的调用方改为尾随。
+			if (trailing || (shared.reuse && options.reuse !== true)) {
+				return this.queueTrailing(identity, options, prefetch);
+			}
 			shared.promote(options.priority ?? (prefetch ? 25 : 100));
 			return shared.controller.signal.aborted
 				? this.queueTrailing(identity, options, prefetch)
@@ -329,6 +351,7 @@ export class ResourceGateway {
 			url: options.url,
 			priority: options.priority,
 			refresh: options.refresh,
+			reuse: options.reuse === true,
 			signal: controller.signal
 		};
 		// 占用 identity 时固定 barrier。后续 clear/invalidate 会等待该活动 entry；
@@ -341,6 +364,7 @@ export class ResourceGateway {
 			consumers: new Set(),
 			settled: false,
 			priority: options.priority ?? (prefetch ? 25 : 100),
+			reuse: requestOptions.reuse,
 			promote: (priority) => {
 				if (priority <= init.priority) return;
 				init.priority = priority;
@@ -418,7 +442,7 @@ export class ResourceGateway {
 
 	private async revalidateSilently(
 		identity: ResourceIdentity,
-		options: ResourceLoadOptions,
+		options: InternalLoadOptions,
 		prefetch: boolean,
 		trailing: boolean
 	) {
@@ -471,7 +495,7 @@ export class ResourceGateway {
 	 */
 	private queueTrailing(
 		identity: ResourceIdentity,
-		options: ResourceLoadOptions,
+		options: InternalLoadOptions,
 		prefetch: boolean
 	) {
 		const key = resourceIdentityKey(identity);
@@ -500,15 +524,17 @@ export class ResourceGateway {
 	}
 
 	private mergeTrailingOptions(
-		current: ResourceLoadOptions,
-		next: ResourceLoadOptions
-	): ResourceLoadOptions {
+		current: InternalLoadOptions,
+		next: InternalLoadOptions
+	): InternalLoadOptions {
 		return {
 			url: next.url ?? current.url,
 			priority: current.priority === undefined && next.priority === undefined
 				? undefined
 				: Math.max(current.priority ?? 0, next.priority ?? 0),
-			refresh: next.refresh ?? current.refresh
+			refresh: next.refresh ?? current.refresh,
+			// 只要合并进来的任一通知要求真正校验，尾随请求就不能复用。
+			reuse: (current.reuse ?? true) && next.reuse === true
 		};
 	}
 
@@ -678,7 +704,7 @@ export class ResourceGateway {
 	// 持久化请求状态，但不直接修改派生的内容状态。
 	private async transition(
 		identity: ResourceIdentity,
-		options: ResourceLoadOptions,
+		options: InternalLoadOptions,
 		attemptId: string,
 		status: ResourceStatus,
 		reason: unknown,
@@ -717,7 +743,7 @@ export class ResourceGateway {
 	// 应用 validator，仅在响应 body hash 变化时移动 contentHistoryId。
 	private async update(
 		identity: ResourceIdentity,
-		options: ResourceLoadOptions,
+		options: InternalLoadOptions,
 		attemptId: string,
 		token: ResourceMutationToken
 	): Promise<ResourceContentRecord> {
@@ -732,8 +758,9 @@ export class ResourceGateway {
 		if (current?.etag) headers['If-None-Match'] = current.etag;
 		if (current?.lastModified) headers['If-Modified-Since'] = current.lastModified;
 
+		const requestOptions = { reuse: options.reuse === true };
 		let response = await withAbort(
-			async () => this.request(url, headers, options.signal),
+			async () => this.request(url, headers, options.signal, requestOptions),
 			options.signal
 		);
 		if (response.status === 304 && current && hasContent(current) && identity.type === 'sidebar') {
@@ -741,7 +768,7 @@ export class ResourceGateway {
 				JSON.parse(current.content);
 			} catch {
 				response = await withAbort(
-					async () => this.request(url, {}, options.signal),
+					async () => this.request(url, {}, options.signal, requestOptions),
 					options.signal
 				);
 			}

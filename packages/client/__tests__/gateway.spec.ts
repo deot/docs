@@ -28,6 +28,11 @@ import type {
 } from '../src/modules/gateway';
 import { ResourceRequestError } from '../src/modules/gateway/types';
 import { RequestScheduler } from '../src/modules/gateway/scheduler';
+import {
+	DEFAULT_REUSE_WINDOW,
+	forgetSettledText,
+	requestText
+} from '../src/modules/gateway/transport';
 import { resourceIdentityKey } from '../src/utils/resolver';
 import type { ResourceIdentity } from '../src/types';
 
@@ -58,6 +63,7 @@ const identity = (source: string, namespace = 'docs'): ResourceIdentity => ({
 describe('ResourceGateway', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		forgetSettledText();
 		indexedData.clear();
 		window.$docs = {
 			locales: { 'zh-CN': { label: '简体中文' } },
@@ -677,6 +683,143 @@ describe('ResourceGateway', () => {
 		expect(http).toHaveBeenCalledOnce();
 		expect(http.mock.calls[0][1].shared).toEqual(expect.any(Function));
 		expect(removeShared).toHaveBeenCalledWith(http.mock.calls[0][1].shared);
+	});
+
+	describe('settled response reuse', () => {
+		const okLeaf = (body: string, etag = body) => Object.assign(Promise.resolve({
+			status: 200,
+			body,
+			headers: new Headers({ ETag: etag })
+		}), { cancel });
+		// 线上站点的 resolve.markdown 常把各语言指向同一个 raw URL。
+		const localized = (source: string, lang: string): ResourceIdentity => ({
+			...identity(source),
+			lang
+		});
+
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		it('reuses a settled URL across locale identities during prefetch and load', async () => {
+			http.mockReturnValueOnce(okLeaf('shared body'));
+			const gateway = new ResourceGateway({ cache: new MemoryCache() });
+			const zh = localized('https://raw.example.com/guide.md', 'zh-CN');
+			const en = localized('https://raw.example.com/guide.md', 'en-US');
+			const fr = localized('https://raw.example.com/guide.md', 'fr-FR');
+
+			const [first] = await gateway.prefetch([zh], { priority: 25 });
+			const [second] = await gateway.prefetch([en], { priority: 25 });
+			const third = await gateway.load(fr);
+
+			expect(first).toMatchObject({ status: 'fulfilled' });
+			expect(second).toMatchObject({
+				status: 'fulfilled',
+				value: expect.objectContaining({ content: 'shared body', etag: 'shared body' })
+			});
+			expect(third.content).toBe('shared body');
+			expect(http).toHaveBeenCalledOnce();
+			// identity 与记录仍按语言分别持久化。
+			const records = await gateway.list();
+			expect(records.map(record => record.identity.lang).sort())
+				.toEqual(['en-US', 'fr-FR', 'zh-CN']);
+		});
+
+		it('always reaches the server on explicit revalidate and refreshes the window', async () => {
+			http.mockReturnValueOnce(okLeaf('first'));
+			http.mockReturnValueOnce(okLeaf('second'));
+			const gateway = new ResourceGateway({ cache: new MemoryCache() });
+			const zh = localized('https://raw.example.com/explicit.md', 'zh-CN');
+			const en = localized('https://raw.example.com/explicit.md', 'en-US');
+
+			await gateway.load(zh);
+			const fresh = await gateway.revalidate(en);
+			expect(fresh.content).toBe('second');
+			expect(http).toHaveBeenCalledTimes(2);
+
+			// 显式校验得到的新响应会被后续加载复用。
+			const reused = await gateway.load(localized('https://raw.example.com/explicit.md', 'fr-FR'));
+			expect(reused.content).toBe('second');
+			expect(http).toHaveBeenCalledTimes(2);
+		});
+
+		it('queues an explicit revalidate behind a pending reusable attempt', async () => {
+			let resolveLeaf!: (response: unknown) => void;
+			http.mockReturnValueOnce(Object.assign(new Promise((resolve) => {
+				resolveLeaf = resolve;
+			}), { cancel }));
+			http.mockReturnValueOnce(okLeaf('after'));
+			const gateway = new ResourceGateway({ cache: new MemoryCache() });
+			const target = localized('https://raw.example.com/pending.md', 'zh-CN');
+
+			const loading = gateway.load(target);
+			await vi.waitFor(() => expect(http).toHaveBeenCalledOnce());
+			const explicit = gateway.revalidate(target);
+			resolveLeaf({ status: 200, body: 'before', headers: new Headers() });
+
+			await expect(loading).resolves.toMatchObject({ content: 'before' });
+			await expect(explicit).resolves.toMatchObject({ content: 'after' });
+			expect(http).toHaveBeenCalledTimes(2);
+		});
+
+		it('stops reusing a settled URL once the window expires', async () => {
+			vi.useFakeTimers({ toFake: ['Date'] });
+			vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+			http.mockReturnValueOnce(okLeaf('v1'));
+			http.mockReturnValueOnce(okLeaf('v2'));
+			const gateway = new ResourceGateway({ cache: new MemoryCache() });
+
+			await gateway.prefetch([localized('https://raw.example.com/window.md', 'zh-CN')]);
+			vi.setSystemTime(Date.now() + DEFAULT_REUSE_WINDOW - 1);
+			await gateway.prefetch([localized('https://raw.example.com/window.md', 'en-US')]);
+			expect(http).toHaveBeenCalledOnce();
+
+			vi.setSystemTime(Date.now() + 1);
+			const [expired] = await gateway.prefetch([localized('https://raw.example.com/window.md', 'fr-FR')]);
+			expect(expired).toMatchObject({
+				status: 'fulfilled',
+				value: expect.objectContaining({ content: 'v2' })
+			});
+			expect(http).toHaveBeenCalledTimes(2);
+		});
+
+		it('reuses 304 only for callers with the same validators', async () => {
+			const notModified = (etag: string) => Object.assign(Promise.reject({
+				status: 304,
+				headers: new Headers({ ETag: etag })
+			}), { cancel });
+			http.mockReturnValueOnce(notModified('v1'));
+			http.mockReturnValueOnce(notModified('v2'));
+			const url = 'https://docs.example.com/conditional.md';
+
+			await expect(requestText(url, { 'If-None-Match': 'v1' }, undefined, { reuse: true }))
+				.resolves.toMatchObject({ status: 304 });
+			await expect(requestText(url, { 'if-none-match': 'v1' }, undefined, { reuse: true }))
+				.resolves.toMatchObject({ status: 304 });
+			expect(http).toHaveBeenCalledOnce();
+			await expect(requestText(url, { 'If-None-Match': 'v2' }, undefined, { reuse: true }))
+				.resolves.toMatchObject({ status: 304 });
+			expect(http).toHaveBeenCalledTimes(2);
+		});
+
+		it('honours a custom window and ignores reuse unless requested', async () => {
+			vi.useFakeTimers({ toFake: ['Date'] });
+			vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+			http.mockReturnValueOnce(okLeaf('a'));
+			http.mockReturnValueOnce(okLeaf('b'));
+			http.mockReturnValueOnce(okLeaf('c'));
+			const url = 'https://docs.example.com/custom.md';
+
+			await requestText(url, {});
+			vi.setSystemTime(Date.now() + 500);
+			await expect(requestText(url, {}, undefined, { reuse: 1000 }))
+				.resolves.toMatchObject({ body: 'a' });
+			await expect(requestText(url, {})).resolves.toMatchObject({ body: 'b' });
+			vi.setSystemTime(Date.now() + 1000);
+			await expect(requestText(url, {}, undefined, { reuse: 1000 }))
+				.resolves.toMatchObject({ body: 'c' });
+			expect(http).toHaveBeenCalledTimes(3);
+		});
 	});
 
 	it('retries a shared 304 when equal URLs use different validators', async () => {

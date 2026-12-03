@@ -78,6 +78,11 @@ export interface BuildPrefetchPlanOptions {
 	 * 无法证明依赖图完整时是否抛错。失败时仍可能已写入部分缓存。
 	 */
 	strict?: boolean;
+	/**
+	 * 当前界面语言。存在于 locales 时排在最前，使当前语言资源先下载，
+	 * 其他语言命中相同 URL 时可直接复用刚 settled 的响应。
+	 */
+	lang?: string;
 	prefetchResources?: PrefetchResources;
 }
 
@@ -116,10 +121,12 @@ interface InternalRouteTarget {
 export class ResourcePlanner {
 	constructor(private gateway: ResourceGateway) {}
 
-	private getLanguages(config: DocsConfig) {
-		return Object.keys(config.locales).length
+	private getLanguages(config: DocsConfig, first?: string) {
+		const languages = Object.keys(config.locales).length
 			? Object.keys(config.locales)
 			: [getDefaultLanguage(config)];
+		if (!first || !languages.includes(first)) return languages;
+		return [first, ...languages.filter(lang => lang !== first)];
 	}
 
 	private getRouteScore(pattern: string) {
@@ -445,9 +452,10 @@ export class ResourcePlanner {
 
 	private async collectConfiguredResources(
 		config: DocsConfig,
-		collector: ResourceCollector
+		collector: ResourceCollector,
+		firstLang?: string
 	): Promise<void> {
-		for (const lang of this.getLanguages(config)) {
+		for (const lang of this.getLanguages(config, firstLang)) {
 			for (const [pathname, routeConfig] of Object.entries(config.routes)) {
 				if (!routeConfig || pathname === '*') continue;
 				if (typeof routeConfig !== 'object') {
@@ -998,7 +1006,7 @@ export class ResourcePlanner {
 		const loadResources = options.prefetchResources
 			|| ((identities: ResourceIdentity[]) => this.prefetchResources(identities));
 		const collector = this.createCollector(config);
-		await this.collectConfiguredResources(config, collector);
+		await this.collectConfiguredResources(config, collector, options.lang);
 		const initial = [...collector.identities.values()];
 		const initialKeys = new Set(collector.identities.keys());
 		const sidebarKeys = new Set(initial

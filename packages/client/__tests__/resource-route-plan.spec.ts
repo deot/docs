@@ -182,6 +182,46 @@ describe('ResourcePlan route resources', () => {
 			.toEqual(['./button.md', './input.md']);
 	});
 
+	it('collects the current language first so its resources download first', async () => {
+		const config: DocsConfig = {
+			namespace: 'current-language-first',
+			locales: {
+				'zh-CN': { label: '简体中文' },
+				'en-US': { label: 'English' },
+				'ja-JP': { label: '日本語' }
+			},
+			routes: {
+				'/guide': { content: 'default', sidebar: './sidebar.json' }
+			},
+			resolve: { markdown: ({ lang }) => `https://raw.example.com/${lang}/guide.md` }
+		};
+		vi.spyOn(Gateway, 'list').mockResolvedValue([]);
+		const batches: string[][] = [];
+		const prefetch = vi.fn(async (identities: ResourceIdentity[]) => {
+			batches.push(identities.map(identity => `${identity.lang}:${identity.type}`));
+			return identities.map(() => ({ status: 'fulfilled' as const, value: undefined }));
+		});
+		const languagesOf = (plan: Awaited<ReturnType<typeof ResourcePlan.build>>) => (
+			[...new Set([...plan.collector.identities.values()].map(identity => identity.lang))]
+		);
+
+		const current = await ResourcePlan.build({
+			config,
+			graphFirst: true,
+			lang: 'en-US',
+			prefetchResources: prefetch
+		});
+		expect(languagesOf(current)).toEqual(['en-US', 'zh-CN', 'ja-JP']);
+		expect(batches[0]).toEqual(['en-US:sidebar', 'zh-CN:sidebar', 'ja-JP:sidebar']);
+		expect(batches.at(-1)).toEqual(['en-US:markdown', 'zh-CN:markdown', 'ja-JP:markdown']);
+
+		// 未声明或未知语言时保留 locales 的声明顺序。
+		for (const lang of [undefined, 'fr-FR']) {
+			const plan = await ResourcePlan.build({ config, lang, prefetchResources: prefetch });
+			expect(languagesOf(plan)).toEqual(['zh-CN', 'en-US', 'ja-JP']);
+		}
+	});
+
 	it('supports arbitrary multi-parameter routes and explicit sidebar languages', async () => {
 		const config: DocsConfig = {
 			namespace: 'multi-param-home-tests',
