@@ -1,13 +1,7 @@
 import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router';
 import type { RouteLocationNormalized, RouteRecordRaw } from 'vue-router';
 import { ResourceSlot } from '../components/layout';
-import DatabasePage from '../pages/database/index.vue';
-import EditorDemosPage from '../pages/renderer-editor-demos/index.vue';
-import EditorPage from '../pages/renderer-editor/index.vue';
 import HomePage from '../pages/home/index.vue';
-import PlaygroundResourcePage from '../pages/playground-resource/index.vue';
-import RawEditorPage from '../pages/raw-editor/index.vue';
-import MarkdownEditorPage from '../pages/markdown-editor/index.vue';
 import { readPreviewConfig } from '../modules/preview/config';
 import { readRaw } from '../modules/preview/raw';
 import {
@@ -20,6 +14,14 @@ import { getDocsHistoryMode } from '../utils/history';
 import type { DocsConfig, DocsRouteConfig } from '../types';
 
 export { getRouteValue, localizePath } from '../utils/route';
+
+// 内置工具页（编辑器、数据库、资源管理）按路由懒加载，CodeMirror 与可视化编辑器不进入文档页首屏包。
+const DatabasePage = () => import('../pages/database/index.vue');
+const EditorDemosPage = () => import('../pages/renderer-editor-demos/index.vue');
+const EditorPage = () => import('../pages/renderer-editor/index.vue');
+const PlaygroundResourcePage = () => import('../pages/playground-resource/index.vue');
+const RawEditorPage = () => import('../pages/raw-editor/index.vue');
+const MarkdownEditorPage = () => import('../pages/markdown-editor/index.vue');
 
 const slotComponents = {
 	default: ResourceSlot,
