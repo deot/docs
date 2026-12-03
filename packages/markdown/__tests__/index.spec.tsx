@@ -1253,6 +1253,46 @@ describe('markdown', () => {
 		expect(codePreviewUnmounted).toHaveBeenCalledTimes(2);
 	});
 
+	it('mounts tabs, playgrounds and code blocks of one page together and cleans them up together', async () => {
+		const source = [
+			':::tabs',
+			'````markdown Linux',
+			'Linux steps.',
+			'````',
+			'````markdown Android',
+			'Android steps.',
+			'````',
+			':::',
+			'',
+			':::playground',
+			'```vue',
+			'<template>one</template>',
+			'```',
+			':::',
+			'',
+			':::playground',
+			'```vue',
+			'<template>two</template>',
+			'```',
+			':::',
+			'',
+			'```js',
+			'const value = 1',
+			'```'
+		].join('\n');
+		const wrapper = mount(Markdown, { props: { modelValue: source } });
+		await vi.waitFor(() => expect(wrapper.findAll('.docs-code-preview__copy')).toHaveLength(1));
+		expect(wrapper.findAll('.docs-markdown-tabs__tab').map(tab => tab.text())).toEqual(['Linux', 'Android']);
+		expect(wrapper.findAll('.playground')).toHaveLength(2);
+
+		await wrapper.findAll('.docs-markdown-tabs__tab')[1].trigger('click');
+		expect(wrapper.find('[data-tab="android"]').attributes('hidden')).toBeUndefined();
+
+		wrapper.unmount();
+		expect(playgroundUnmounted).toHaveBeenCalledTimes(2);
+		expect(codePreviewUnmounted).toHaveBeenCalledTimes(1);
+	});
+
 	it('cleans up mounted previews when source changes and the wrapper unmounts', async () => {
 		const source = (language: string, value: number) => [
 			':::playground',
