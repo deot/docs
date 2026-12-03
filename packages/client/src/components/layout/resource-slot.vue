@@ -28,6 +28,7 @@
 				<div :ref="bindArticle" class="docs-resource-slot__article">
 					<PageHeader />
 					<Markdown
+						ref="markdown"
 						:value="content"
 						:theme="markdownTheme"
 						:indicator="markdownIndicator"
@@ -126,6 +127,7 @@ const builtin = ref('');
 const sidebarItems = ref<SidebarItem[] | null>(null);
 const root = ref<HTMLElement>();
 const article = ref<HTMLElement>();
+const markdown = ref<ComponentPublicInstance>();
 const transitionMinHeight = ref('');
 const bindArticle = (el: Element | ComponentPublicInstance | null) => {
 	article.value = el instanceof HTMLElement ? el : undefined;
@@ -201,6 +203,16 @@ const getHashTarget = (hash: string) => {
 };
 
 /**
+ * 只取 Markdown 正文中的链接：页头、页脚等框架自身渲染的 RouterLink
+ * 已是带 base 的站内地址，交给 Resolver 会被当成源文件路径改写。
+ * @returns 正文中带 href 的链接；Markdown 尚未挂载时为空数组。
+ */
+const getMarkdownAnchors = (): HTMLAnchorElement[] => {
+	const el = markdown.value?.$el;
+	return el instanceof Element ? [...el.querySelectorAll<HTMLAnchorElement>('a[href]')] : [];
+};
+
+/**
  * 将 Resolver 返回的站内目标写回真实 href，使复制链接和新标签打开同样
  * 使用正确的 deployment base；Router 目标单独保存在 data 属性中。
  * @param current 当前 Markdown 所属的资源代次。
@@ -210,13 +222,13 @@ const normalizeMarkdownLinks = async (current = generation) => {
 		return;
 	}
 	await nextTick();
-	if (current !== generation || !root.value) return;
-	let anchors = root.value.querySelectorAll<HTMLAnchorElement>('a[href]');
+	if (current !== generation) return;
+	let anchors = getMarkdownAnchors();
 	// applyContent 可能早于 loading 分支切换，第二个 tick 才会挂载 Markdown。
 	if (!anchors.length) {
 		await nextTick();
-		if (current !== generation || !root.value) return;
-		anchors = root.value.querySelectorAll<HTMLAnchorElement>('a[href]');
+		if (current !== generation) return;
+		anchors = getMarkdownAnchors();
 	}
 	for (const anchor of anchors) {
 		if (normalizedLinks.get(anchor) === current) continue;

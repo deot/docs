@@ -133,6 +133,12 @@ const RouterLinkStub = defineComponent({
 	setup: (_props, { slots }) => () => <a>{slots.default?.()}</a>
 });
 
+// 与真实 RouterLink 一样输出带部署 base 的 href
+const RouterLinkHrefStub = defineComponent({
+	props: { to: String },
+	setup: (props, { slots }) => () => <a href={`/docs${props.to}`}>{slots.default?.()}</a>
+});
+
 describe('ResourceSlot', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -424,6 +430,33 @@ describe('ResourceSlot', () => {
 		route.path = '/en-US/index';
 		await vi.waitFor(() => expect(wrapper.find('.readme-link').attributes('href'))
 			.toBe('/docs/en-US/dever?tab=api#rules'));
+	});
+
+	it('resolves only Markdown body links, leaving page header and footer links to the router', async () => {
+		setSidebarItems([{
+			label: 'Components',
+			children: [
+				{ label: 'Install', value: '/components/installation' },
+				{ label: 'Button', value: '/components/button' }
+			]
+		}]);
+		load.mockResolvedValue({ content: '# Links' });
+		// 把站外的相对路径都映射到仓库地址的 Resolver（如 README 聚合站点）
+		const link = vi.fn(({ href }: { href: string }) => `https://example.com/blob/main/${href.replace(/^[./]+/, '')}`);
+		window.$docs.resolve = {
+			markdown: () => 'packages/index/README.md',
+			link
+		};
+		const wrapper = mount(ResourceSlot, {
+			props: { name: 'content' },
+			global: { stubs: { RouterLink: RouterLinkHrefStub } }
+		});
+		await vi.waitFor(() => expect(wrapper.find('.readme-link').attributes('href'))
+			.toBe('https://example.com/blob/main/dever/README.md?tab=api#rules'));
+		expect(wrapper.find('.docs-page-footer__link--next').attributes('href'))
+			.toBe('/docs/zh-CN/components/button');
+		expect(link.mock.calls.map(([options]) => options.href))
+			.not.toContain('/docs/zh-CN/components/button');
 	});
 
 	it('recovers a failed Markdown slot when its subscription receives content', async () => {
