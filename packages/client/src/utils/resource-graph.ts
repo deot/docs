@@ -1,4 +1,3 @@
-import { init, parse } from 'es-module-lexer';
 import { getDocsBase, normalizeWorkspaceBase, trimSlashes } from './resolver';
 import type { DocsConfig, DocsResourceType } from '../types';
 
@@ -35,7 +34,11 @@ const collectStyleImports = (code: string) => (
 		.map(value => value.startsWith('.') ? value : `./${value}`)
 );
 
+// es-module-lexer 带 WASM 初始化，只在真正分析依赖时加载，避免进入首屏。
+const loadLexer = () => import('es-module-lexer');
+
 const collectModuleImports = async (code: string) => {
+	const { init, parse } = await loadLexer();
 	await init();
 	try {
 		return parse(code)[0].flatMap((item) => {

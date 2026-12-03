@@ -1,4 +1,3 @@
-import { init, parse } from 'es-module-lexer';
 import { cdnModuleName, createCdnResolver, resolveNpmImport } from '../../../cdn';
 import { isRelativeSpecifier } from './compile/files';
 import { usesHostRuntime, resolveHostModule, resolveImportTarget, toHostModule } from './modules';
@@ -31,12 +30,13 @@ const prepareRemoteSource = async (url: string): Promise<RemoteSource> => {
 	const response = await fetch(url);
 	if (!response.ok) throw new Error(`${response.status} ${url}`);
 	const text = await response.text();
-	// sucrase 与编译器只有真正下载远程模块时才需要，不进入首屏包。
-	const [{ transform }, { rewriteImportMeta }] = await Promise.all([
+	// sucrase、编译器与 es-module-lexer 只有真正下载远程模块时才需要，不进入首屏包。
+	const [{ transform }, { rewriteImportMeta }, { init, parse }] = await Promise.all([
 		import('sucrase'),
 		import('./compile/script'),
-		init()
+		import('es-module-lexer')
 	]);
+	await init();
 	const [specifiers] = parse(text);
 	// 按语法位置替换 import()，避免误改字符串、注释或对象的 import 方法。
 	let source = text;
