@@ -13,10 +13,11 @@ export default mergeConfig(sharedConfig, defineConfig({
 			replacement: fileURLToPath(new URL('./packages/client/__tests__/fixtures/styles.css', import.meta.url))
 		}],
 		setupFiles: [fileURLToPath(new URL('./z.test.setup.ts', import.meta.url))],
-		// Client 从主包导入 playground 时会带上 @vue/repl 的 CSS，需交给 Vite 转译。
+		// Client 从主包导入 playground 时会带上 @vue/repl 的 CSS；@deot/vc 1.3 起组件 chunk 也在 JS 中
+		// import CSS。二者都需交给 Vite 转译，Node 无法直接加载 .css。
 		server: {
 			deps: {
-				inline: [/@vue\/repl/]
+				inline: [/@vue\/repl/, /@deot\/vc(?:-[a-z]+)?\//]
 			}
 		},
 		coverage: {

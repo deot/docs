@@ -76,8 +76,8 @@ importers:
         specifier: ^1.1.10
         version: 1.1.10(debug@4.4.3(supports-color@10.2.2))
       '@deot/vc':
-        specifier: ^1.2.10
-        version: 1.2.10(@deot/helper@1.1.24)(echarts@6.1.0)(lodash-es@4.18.1)(vue@3.5.43(typescript@6.0.3))
+        specifier: ^1.3.0
+        version: 1.3.0(@deot/helper@1.1.24)(echarts@6.1.0)(lodash-es@4.18.1)(vue@3.5.43(typescript@6.0.3))
       codemirror:
         specifier: ^6.0.2
         version: 6.0.2
@@ -194,8 +194,8 @@ importers:
         specifier: ^1.3.0
         version: 1.3.0
       '@deot/vc':
-        specifier: ^1.2.10
-        version: 1.2.10(@deot/helper@1.1.24)(echarts@6.1.0)(lodash-es@4.18.1)(vue@3.5.43(typescript@6.0.3))
+        specifier: ^1.3.0
+        version: 1.3.0(@deot/helper@1.1.24)(echarts@6.1.0)(lodash-es@4.18.1)(vue@3.5.43(typescript@6.0.3))
       echarts:
         specifier: ^6.1.0
         version: 6.1.0
@@ -249,8 +249,8 @@ importers:
         specifier: ^1.3.0
         version: 1.3.0
       '@deot/vc':
-        specifier: ^1.2.10
-        version: 1.2.10(@deot/helper@1.1.24)(echarts@6.1.0)(lodash-es@4.18.1)(vue@3.5.43(typescript@6.0.3))
+        specifier: ^1.3.0
+        version: 1.3.0(@deot/helper@1.1.24)(echarts@6.1.0)(lodash-es@4.18.1)(vue@3.5.43(typescript@6.0.3))
       vue:
         specifier: ^3.5.43
         version: 3.5.43(typescript@6.0.3)
@@ -280,8 +280,8 @@ importers:
         version: 15.0.2
     devDependencies:
       '@deot/vc':
-        specifier: ^1.2.10
-        version: 1.2.10(@deot/helper@1.1.24)(echarts@6.1.0)(lodash-es@4.18.1)(vue@3.5.43(typescript@6.0.3))
+        specifier: ^1.3.0
+        version: 1.3.0(@deot/helper@1.1.24)(echarts@6.1.0)(lodash-es@4.18.1)(vue@3.5.43(typescript@6.0.3))
       fake-indexeddb:
         specifier: ^6.2.5
         version: 6.2.5
@@ -726,8 +726,8 @@ packages:
   '@deot/style@1.3.0':
     resolution: {integrity: sha512-CBRx71iw+DY3C/B0ZZapisuExO/vQnErIDliVeBpkpqZsM00R+WvPqQA5d2S4+5kjuIxTRlLq12z9/ixLUESMg==}
 
-  '@deot/vc-components@1.2.10':
-    resolution: {integrity: sha512-Lw/0FBpdaDo4KezecyrZwrhEj37z72Hb+CXHj5vdOJdydyCr8MEOGTzezLefd1RBwSYMcJxfzLrfEzH8qUsCPA==}
+  '@deot/vc-components@1.3.0':
+    resolution: {integrity: sha512-qIvRH9t+oHfePd8DqroCDn8s3kWSmw2zIqNgmRnA6bK1ZKHqt6DXW8s5ut7Lu9ov2Uhj0wtF+b/25y3SrT8HAg==}
     peerDependencies:
       '@deot/helper': '*'
       '@zumer/snapdom': '*'
@@ -749,8 +749,8 @@ packages:
       vue:
         optional: true
 
-  '@deot/vc-hooks@1.2.10':
-    resolution: {integrity: sha512-2bMri6FDppaJRCxD/+r68QZn44dK65uv4OwlOgnH/dcyKPVRk5oYvqXbvSstMOM8LmBWIACXcr60W99Vvf3ORw==}
+  '@deot/vc-hooks@1.3.0':
+    resolution: {integrity: sha512-APg1w3T2S6bOBezyeIS/Yj3O+/UyfwaJYu0B/O6TDt4xexYUkshJA5p6rj79yOsAESoe43UHUpr1/cAyxgqrNg==}
     peerDependencies:
       '@deot/helper': '*'
       vue: '*'
@@ -760,14 +760,14 @@ packages:
       vue:
         optional: true
 
-  '@deot/vc-locale@1.2.10':
-    resolution: {integrity: sha512-a8HjgZKOskAb/ikEsxWqwD8D46+PuFxIgG4UQeEP/hWKUNkrSuKGi+GavAEZ5pZ1mT6lQHQvnF9Ubk085PEAOQ==}
+  '@deot/vc-locale@1.3.0':
+    resolution: {integrity: sha512-3BlILPylsMsyfmMsYluUvFodqy+pglxGuQ6XYmaY9iNju7gzDZpLfnw5+Wm/NM6Iccag80v+tUo8gdPVNoNdOA==}
 
-  '@deot/vc-shared@1.2.10':
-    resolution: {integrity: sha512-EasS7uu61VeTuaD2LG19P3bE/YUBUCuxRSL50RcmrVNJTxsoj+gtbVe/z5+cK9+TBl0hMISnhMJS5/jS7O+9MQ==}
+  '@deot/vc-shared@1.3.0':
+    resolution: {integrity: sha512-KJXULRt/vZFgyORKY7b3d+Tbzmr8NbBJxKFqsRWwVYn4YVp2gWWBgCaGbLA22DAT0BVZJI2Htu5+YQZ9FdbfzQ==}
 
-  '@deot/vc@1.2.10':
-    resolution: {integrity: sha512-WsCIapifIv/3EnWokpA7Zg8kPpx0VjOTvgh4nXWtAqITQM6XzzyGE1pdYX970O803DBoNmrf2zwsuZLJq7b7Yw==}
+  '@deot/vc@1.3.0':
+    resolution: {integrity: sha512-dWwDpdzf+lLe4TS5hYwQci7yD0RqMmjWkeoZvNP3fAJ7Fa5lZ/Ydw8bM82CZvIw5c7qYyRFsooGTyTHeGnv13g==}
     peerDependencies:
       vue: '*'
     peerDependenciesMeta:
@@ -5658,34 +5658,34 @@ snapshots:
 
   '@deot/style@1.3.0': {}
 
-  '@deot/vc-components@1.2.10(@deot/helper@1.1.24)(echarts@6.1.0)(lodash-es@4.18.1)(vue@3.5.43(typescript@6.0.3))':
+  '@deot/vc-components@1.3.0(@deot/helper@1.1.24)(echarts@6.1.0)(lodash-es@4.18.1)(vue@3.5.43(typescript@6.0.3))':
     dependencies:
-      '@deot/vc-hooks': 1.2.10(@deot/helper@1.1.24)(vue@3.5.43(typescript@6.0.3))
-      '@deot/vc-locale': 1.2.10
-      '@deot/vc-shared': 1.2.10
+      '@deot/vc-hooks': 1.3.0(@deot/helper@1.1.24)(vue@3.5.43(typescript@6.0.3))
+      '@deot/vc-locale': 1.3.0
+      '@deot/vc-shared': 1.3.0
     optionalDependencies:
       '@deot/helper': 1.1.24
       echarts: 6.1.0
       lodash-es: 4.18.1
       vue: 3.5.43(typescript@6.0.3)
 
-  '@deot/vc-hooks@1.2.10(@deot/helper@1.1.24)(vue@3.5.43(typescript@6.0.3))':
+  '@deot/vc-hooks@1.3.0(@deot/helper@1.1.24)(vue@3.5.43(typescript@6.0.3))':
     dependencies:
-      '@deot/vc-shared': 1.2.10
+      '@deot/vc-shared': 1.3.0
     optionalDependencies:
       '@deot/helper': 1.1.24
       vue: 3.5.43(typescript@6.0.3)
 
-  '@deot/vc-locale@1.2.10': {}
+  '@deot/vc-locale@1.3.0': {}
 
-  '@deot/vc-shared@1.2.10': {}
+  '@deot/vc-shared@1.3.0': {}
 
-  '@deot/vc@1.2.10(@deot/helper@1.1.24)(echarts@6.1.0)(lodash-es@4.18.1)(vue@3.5.43(typescript@6.0.3))':
+  '@deot/vc@1.3.0(@deot/helper@1.1.24)(echarts@6.1.0)(lodash-es@4.18.1)(vue@3.5.43(typescript@6.0.3))':
     dependencies:
-      '@deot/vc-components': 1.2.10(@deot/helper@1.1.24)(echarts@6.1.0)(lodash-es@4.18.1)(vue@3.5.43(typescript@6.0.3))
-      '@deot/vc-hooks': 1.2.10(@deot/helper@1.1.24)(vue@3.5.43(typescript@6.0.3))
-      '@deot/vc-locale': 1.2.10
-      '@deot/vc-shared': 1.2.10
+      '@deot/vc-components': 1.3.0(@deot/helper@1.1.24)(echarts@6.1.0)(lodash-es@4.18.1)(vue@3.5.43(typescript@6.0.3))
+      '@deot/vc-hooks': 1.3.0(@deot/helper@1.1.24)(vue@3.5.43(typescript@6.0.3))
+      '@deot/vc-locale': 1.3.0
+      '@deot/vc-shared': 1.3.0
     optionalDependencies:
       vue: 3.5.43(typescript@6.0.3)
     transitivePeerDependencies:
