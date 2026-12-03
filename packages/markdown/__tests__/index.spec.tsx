@@ -335,6 +335,38 @@ describe('markdown', () => {
 		expect([...tabbed.content.querySelectorAll('code')].map(code => code.textContent)).toEqual(['if (a) {\n\treturn 1;\n}\n', '\tconst b = 2\n']);
 	});
 
+	it('renders GitHub alerts with the tip and warning callouts', () => {
+		const html = MarkdownRenderer.render([
+			'> [!NOTE]',
+			'> note body',
+			'',
+			'> [!tip] inline is not an alert',
+			'',
+			'> [!IMPORTANT]',
+			'> important body',
+			'',
+			'> [!WARNING]',
+			'>',
+			'> warning body',
+			'',
+			'> [!CAUTION]',
+			'> caution body',
+			'',
+			'> plain quote'
+		].join('\n'));
+		const template = document.createElement('template');
+		template.innerHTML = html;
+		const callouts = [...template.content.querySelectorAll('.tip, .warning')];
+		expect(callouts.map(item => item.className)).toEqual(['tip', 'tip tip--filled', 'warning', 'warning warning--filled']);
+		expect(callouts.map(item => item.textContent?.trim())).toEqual(['note body', 'important body', 'warning body', 'caution body']);
+		expect(html).not.toMatch(/\[!(?:NOTE|IMPORTANT|WARNING|CAUTION)\]/u);
+		expect(template.content.querySelectorAll('blockquote')).toHaveLength(2);
+		expect(template.content.querySelector('blockquote')?.textContent).toContain('[!tip] inline is not an alert');
+
+		const search = parseMarkdownSearchSections('# Alerts\n\n> [!NOTE]\n> searchable');
+		expect(search.text).toBe('searchable');
+	});
+
 	it('keeps Unicode heading ids and shares the slug with tabs', () => {
 		const html = MarkdownRenderer.render([
 			'## 概览',

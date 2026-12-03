@@ -98,6 +98,49 @@ config
 
 const md = config.toMd(markdownIt);
 
+// GitHub alerts：`> [!NOTE]` 等写法在 GitHub 与文档站显示一致，复用 tip / warning 提示块。
+const GITHUB_ALERT_RE = /^\[!(note|tip|important|warning|caution)\][ \t]*(?:\n|$)/iu;
+const GITHUB_ALERTS: Record<string, [name: string, filled: boolean]> = {
+	note: [TIP, false],
+	tip: [TIP, false],
+	important: [TIP, true],
+	warning: [WARNING, false],
+	caution: [WARNING, true]
+};
+const GITHUB_ALERT_OPEN = 'github_alert_open';
+const GITHUB_ALERT_CLOSE = 'github_alert_close';
+
+md.core.ruler.after('block', 'github_alert', (state) => {
+	const { tokens } = state;
+	for (let index = 0; index < tokens.length; index++) {
+		const open = tokens[index];
+		const inline = tokens[index + 2];
+		if (open.type !== 'blockquote_open' || tokens[index + 1]?.type !== 'paragraph_open' || inline?.type !== 'inline') continue;
+		const match = GITHUB_ALERT_RE.exec(inline.content);
+		if (!match) continue;
+		const closeIndex = tokens.findIndex((token, next) => (
+			next > index && token.type === 'blockquote_close' && token.level === open.level
+		));
+		/* istanbul ignore next -- markdown-it 总会闭合 blockquote */
+		if (closeIndex < 0) continue;
+		const [name, filled] = GITHUB_ALERTS[match[1].toLowerCase()];
+		open.type = GITHUB_ALERT_OPEN;
+		open.info = filled ? `${name} filled` : name;
+		open.meta = { name };
+		tokens[closeIndex].type = GITHUB_ALERT_CLOSE;
+		tokens[closeIndex].meta = { name };
+		inline.content = inline.content.slice(match[0].length);
+		// 标记独占一段时连同空段落一起去掉。
+		if (!inline.content.trim()) tokens.splice(index + 1, 3);
+	}
+});
+const renderGithubAlert = (tokens: ReturnType<typeof md.parse>, idx: number) => {
+	const { name } = tokens[idx].meta as { name: string };
+	return renderCallout(name, name === WARNING ? CALLOUT_WARNING_ICON : CALLOUT_INFO_ICON)(tokens, idx);
+};
+md.renderer.rules[GITHUB_ALERT_OPEN] = renderGithubAlert;
+md.renderer.rules[GITHUB_ALERT_CLOSE] = renderGithubAlert;
+
 const playgroundOpen = `container_${PLAYGROUND}_open`;
 const playgroundClose = `container_${PLAYGROUND}_close`;
 const tabsOpen = `container_${TABS}_open`;

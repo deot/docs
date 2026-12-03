@@ -193,6 +193,25 @@ export default {
 2. 再确认环境变量是否已注入
 :::
 
+## GitHub 提示块
+
+README 里常用的 GitHub alerts 语法同样可用，在 GitHub 与文档站显示一致。`NOTE` / `TIP` 为提示，`IMPORTANT` 为提示色块，`WARNING` 为警告，`CAUTION` 为警告色块：
+
+> [!NOTE]
+> 补充说明，读者略过也不影响理解。
+
+> [!TIP]
+> 能让事情更顺利的小建议。
+
+> [!IMPORTANT]
+> 达成目标必须知道的信息。
+
+> [!WARNING]
+> 需要立即注意的风险。
+
+> [!CAUTION]
+> 某些操作可能带来的负面后果。
+
 ## Tabs 分栏
 
 :::tabs
