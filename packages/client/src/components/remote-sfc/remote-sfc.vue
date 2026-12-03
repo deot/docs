@@ -15,6 +15,7 @@
 import { computed, inject, markRaw, onBeforeUnmount, ref, watch } from 'vue';
 import type { Component } from 'vue';
 import { useLocale } from '@deot/docs-locale';
+import { escapeHTML } from '@deot/docs-theme';
 import { resolveCdnURL } from '@deot/docs-playground';
 import { useRouter } from 'vue-router';
 import { Gateway } from '../../modules/gateway';
@@ -103,7 +104,7 @@ const previewStyleHead = computed(() => {
 	try {
 		return parsePreviewStyleUrls(preview?.value?.styles, location.href)
 			.map(url => resolveCdnURL(url))
-			.map(url => `<link rel="stylesheet" href="${url.replaceAll('&', '&amp;').replaceAll('"', '&quot;')}">`).join('');
+			.map(url => `<link rel="stylesheet" href="${escapeHTML(url)}">`).join('');
 	} catch {
 		return '';
 	}

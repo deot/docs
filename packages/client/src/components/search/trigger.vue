@@ -11,16 +11,16 @@
 	</button>
 </template>
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import { useLocale } from '@deot/docs-locale';
 import { DocsSearch } from './portal';
+import { useRouteLang } from '../../utils/route-lang';
 
-const route = useRoute();
 const router = useRouter();
 const { locale, t } = useLocale();
 const trigger = ref<HTMLButtonElement>();
-const lang = computed(() => String(route.params.lang || 'zh-CN'));
+const lang = useRouteLang();
 const shortcut = /Mac|iPhone|iPad/i.test(`${navigator.platform} ${navigator.userAgent}`)
 	? '⌘K'
 	: 'Ctrl K';

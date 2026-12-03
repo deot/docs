@@ -152,7 +152,7 @@ const resolveLogicalImport = (source: string, importer: string, lang: string) =>
 	};
 };
 
-export const getDefaultLanguage = (config: DocsConfig) => Object.keys(config.locales)[0] || 'zh-CN';
+export const getDefaultLanguage = (config?: DocsConfig) => Object.keys(config?.locales || {})[0] || 'zh-CN';
 
 export const getDocsNamespace = (config: DocsConfig) => {
 	if (config.namespace) return config.namespace;

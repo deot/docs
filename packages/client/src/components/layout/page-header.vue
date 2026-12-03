@@ -14,11 +14,12 @@ import { useRoute } from 'vue-router';
 import { sidebarItems } from '../../modules/sidebar';
 import { findSidebarSection } from '../../utils/sidebar';
 import ContentWidthToggle from './content-width-toggle.vue';
+import { useRouteLang } from '../../utils/route-lang';
 
 defineOptions({ name: 'DocsPageHeader' });
 
 const route = useRoute();
-const lang = computed(() => String(route.params.lang || 'zh-CN'));
+const lang = useRouteLang();
 const section = computed(() => {
 	if (!sidebarItems.value?.length) return;
 	return findSidebarSection(sidebarItems.value, route.path, lang.value);

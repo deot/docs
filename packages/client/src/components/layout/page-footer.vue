@@ -45,12 +45,13 @@ import { useLocale } from '@deot/docs-locale';
 import { sidebarItems } from '../../modules/sidebar';
 import { findSidebarNeighbors } from '../../utils/sidebar';
 import { localizeRoutePath } from '../../utils/route';
+import { useRouteLang } from '../../utils/route-lang';
 
 defineOptions({ name: 'DocsPageFooter' });
 
 const route = useRoute();
 const { t } = useLocale();
-const lang = computed(() => String(route.params.lang || 'zh-CN'));
+const lang = useRouteLang();
 const neighbors = computed(() => {
 	if (!sidebarItems.value?.length) return {};
 	return findSidebarNeighbors(sidebarItems.value, route.path, lang.value);

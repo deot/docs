@@ -1,5 +1,6 @@
 // 这里只放 local 与 iframe 共用的纯函数和常量；依赖 @vue/repl 的部分在 ./repl-store，按需加载。
 import type { SandboxProps } from '@vue/repl';
+import { escapeHTML } from '@deot/docs-theme';
 import { createBuiltinImports } from '../cdn';
 import {
 	filterSafeHrefs,
@@ -36,13 +37,6 @@ const DOCS_LINK_USE_CODE = [
 	'})'
 ].join('');
 
-const escapeHtmlAttr = (value: string) => value
-	.replace(/&/gu, '&amp;')
-	.replace(/"/gu, '&quot;')
-	.replace(/'/gu, '&#39;')
-	.replace(/</gu, '&lt;')
-	.replace(/>/gu, '&gt;');
-
 /**
  * runtime 画布色。`previewInset` 露出的 padding、iframe chrome 和 sandbox
  * `html`/`body` 共用这一变量，优先沿用 VC 配色，回退到 Docs 模块背景色。
@@ -75,7 +69,7 @@ export const createRuntimePreviewOptions = (
 			SANDBOX_RUNTIME_ERROR_CAPTURE_HTML,
 			'<meta name="viewport" content="width=device-width, initial-scale=1">',
 			...hrefs.map(href => (
-				`<link rel="stylesheet" href="${escapeHtmlAttr(href)}">`
+				`<link rel="stylesheet" href="${escapeHTML(href)}">`
 			)),
 			'<style>',
 			...styleBlocks,
