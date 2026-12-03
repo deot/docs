@@ -42,5 +42,6 @@ export {
 } from './highlight';
 export {
 	resolvePlaygroundTitleId,
+	slugify,
 	slugifyPlaygroundTitle
 } from './utils';

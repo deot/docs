@@ -136,7 +136,7 @@ $sign: md;
 			& ul[#{$sign}],
 			& ol[#{$sign}],
 			& dl[#{$sign}],
-			& table[#{$sign}],
+			& .docs-markdown-table[#{$sign}],
 			& pre[#{$sign}] {
 				margin-top: 0;
 				margin-bottom: 18px;
@@ -338,6 +338,11 @@ $sign: md;
 				margin-bottom: 16px;
 			}
 
+			& .docs-markdown-table[#{$sign}] {
+				max-width: 100%;
+				overflow-x: auto;
+			}
+
 			& table[#{$sign}] {
 				display: block;
 				width: fit-content;
@@ -408,6 +413,7 @@ $sign: md;
 			}
 
 			& img[#{$sign}] {
+				height: auto;
 				max-width: 100%;
 				background-color: var(--docs-background-color-lightest, #fff);
 				border-radius: 6px;

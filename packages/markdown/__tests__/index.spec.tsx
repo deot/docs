@@ -5,7 +5,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { zhCN } from '@deot/docs-locale';
 import { Markdown as MarkdownRenderer, toMarkdownTabId } from '../src/markdown';
 import { Markdown, parseMarkdownSearchSections } from '../src';
-import { createHistoryTabQueryAdapter } from '../src/tab-query';
+import { createHistoryTabQueryAdapter, matchMarkdownTabId } from '../src/tab-query';
 import { INDICATOR_RAIL_GAP } from '../src/indicator-anchor';
 
 const htmlElementOf = (
@@ -128,7 +128,9 @@ vi.mock('@deot/helper-dom', async () => {
 
 vi.mock('@deot/docs-playground', async () => {
 	const { default: RealCodePreview } = await import('../../playground/src/core/code-preview/code-preview.vue');
+	const { slugify } = await import('../../playground/src/utils');
 	return {
+		slugify,
 		CodePreview: defineComponent({
 			props: ['code', 'filename', 'language', 'copyLabel'],
 			unmounted: codePreviewUnmounted,
@@ -241,11 +243,7 @@ describe('markdown', () => {
 		].join('\n'));
 
 		expect(parsed.title).toBe('文档标题');
-		expect(parsed.sections.map(section => section.anchor)).toEqual([
-			encodeURIComponent('文档标题'),
-			encodeURIComponent('重复'),
-			`${encodeURIComponent('重复')}-1`
-		]);
+		expect(parsed.sections.map(section => section.anchor)).toEqual(['文档标题', '重复', '重复-1']);
 		expect(parsed.text).toContain('正文 内容 与 inline code');
 		expect(parsed.text).not.toContain('const hidden');
 		expect(parsed.text).not.toContain('hidden html');
@@ -288,12 +286,46 @@ describe('markdown', () => {
 
 		expect(html).toContain('class="header-anchor"');
 		expect(html).toMatch(/<h1[^>]*><a class="header-anchor"[^>]*>#<\/a> Title<\/h1>/);
+		expect(html).toMatch(/<a class="header-anchor"[^>]*aria-hidden="true"/);
 		expect(html).not.toMatch(/<\/[^> ]+\s+md=/);
 		expect(html).toContain('href="https://example.com"');
 		expect(html).toContain('class="tip"');
 		expect(html).toContain('docs-markdown-callout-icon');
 		expect(html).toContain('md=""');
 		expect(html).toContain('<code class="language-ts">');
+	});
+
+	it('keeps Unicode heading ids and shares the slug with tabs', () => {
+		const html = MarkdownRenderer.render([
+			'## 概览',
+			'',
+			'## Tip / Warning',
+			'',
+			':::tabs',
+			'```markdown 安装 步骤',
+			'panel',
+			'```',
+			':::'
+		].join('\n'));
+		expect(html).toContain('<h2 id="概览" tabindex="-1" md=""><a class="header-anchor" href="#概览" aria-hidden="true"');
+		expect(html).toContain('id="tip-/-warning"');
+		expect(html).not.toContain('%E6');
+		expect(html).toContain('data-tab="安装-步骤"');
+	});
+
+	it('lazy-loads images and wraps tables in a horizontal scroller', () => {
+		const html = MarkdownRenderer.render([
+			'![logo](./logo.png)',
+			'',
+			'<img src="./raw.png" loading="eager">',
+			'',
+			'| A | B |',
+			'| --- | --- |',
+			'| 1 | 2 |'
+		].join('\n'));
+		expect(html).toMatch(/<img src="\.\/logo\.png" alt="logo" loading="lazy" decoding="async" md="">/);
+		expect(html).toContain('<img src="./raw.png" loading="eager">');
+		expect(html).toMatch(/<div class="docs-markdown-table" md>\n<table md="">[\s\S]*<\/table>\n<\/div>/);
 	});
 
 	it('renders filled tip and warning callouts', () => {
@@ -487,7 +519,13 @@ describe('markdown', () => {
 		adapter.set('');
 		expect(window.location.search).not.toContain('tab=');
 		expect(toMarkdownTabId('Linux')).toBe('linux');
-		expect(toMarkdownTabId('安装')).toBe(encodeURIComponent('安装'));
+		expect(toMarkdownTabId('安装')).toBe('安装');
+		expect(toMarkdownTabId(' Mac  OS ')).toBe('mac-os');
+		// 旧版链接中的编码 id 仍命中当前 Unicode id。
+		expect(matchMarkdownTabId(encodeURIComponent('安装'), ['linux', '安装'])).toBe('安装');
+		expect(matchMarkdownTabId('安装', ['安装'])).toBe('安装');
+		expect(matchMarkdownTabId('%E5', ['安装'])).toBe('');
+		expect(matchMarkdownTabId('', ['安装'])).toBe('');
 		expect(toMarkdownTabId('  ')).toBe('');
 	});
 

@@ -62,8 +62,10 @@ vi.mock('@deot/vc', async () => {
 vi.mock('@deot/docs-playground', async () => {
 	const { defineComponent } = await import('vue');
 	const { resolveCdnURL } = await import('../../playground/src/cdn');
+	const { slugify } = await import('../../playground/src/utils');
 	return {
 		resolveCdnURL,
+		slugify,
 		CodePreview: defineComponent({ props: ['code'], setup: props => () => <pre class="code-preview">{props.code}</pre> }),
 		Playground: defineComponent({ props: ['options', 'viewport'], setup: () => () => <div class="playground" /> })
 	};

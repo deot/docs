@@ -18,6 +18,24 @@ export const markdownTabQueryKey: InjectionKey<MarkdownTabQueryAdapter> = Symbol
 const TAB_QUERY = 'tab';
 
 /**
+ * 在分栏 id 中查找 `?tab=` 的值。旧版 id 对非 ASCII 标题做过 encodeURIComponent，
+ * 因此同时尝试解码后的值，使旧链接仍能命中当前的 Unicode id。
+ * @param value `?tab=` 读到的值。
+ * @param ids 当前分栏 id 列表。
+ * @returns 命中的 id；未命中时为空串。
+ */
+export const matchMarkdownTabId = (value: string, ids: readonly string[]) => {
+	if (!value) return '';
+	if (ids.includes(value)) return value;
+	try {
+		const decoded = decodeURIComponent(value);
+		return ids.includes(decoded) ? decoded : '';
+	} catch {
+		return '';
+	}
+};
+
+/**
  * 不依赖 Vue Router 的默认适配器：读写 `location.search` 的 `tab`，
  * 并用 `history.replaceState` 更新（供 examples / 单测使用）。
  * @returns 可注入 TabsNav 的 get/set/subscribe 适配器。

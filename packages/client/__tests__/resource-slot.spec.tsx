@@ -102,8 +102,8 @@ vi.mock('@deot/docs-markdown', async () => ({
 				data-playground={JSON.stringify(props.playground || {})}
 				data-playground-warnings={String(props.showPlaygroundWarnings)}
 			>
-				<h2 id="%E5%9F%BA%E6%9C%AC">
-					<a class="header-anchor" href="#%E5%9F%BA%E6%9C%AC">#</a>
+				<h2 id="基本">
+					<a class="header-anchor" href="#基本" aria-hidden="true">#</a>
 					{props.value}
 				</h2>
 				<a class="document-anchor" href="#details"><span>Details</span></a>
@@ -349,7 +349,7 @@ describe('ResourceSlot', () => {
 		await vi.waitFor(() => expect(wrapper.find('.docs-page-outline').exists()).toBe(true));
 		expect(wrapper.find('.docs-page-outline__title').text()).toBe('On this page');
 		expect(wrapper.findAll('.docs-page-outline__link').map(link => link.attributes('href')))
-			.toEqual(['#%E5%9F%BA%E6%9C%AC', '#details']);
+			.toEqual(['#基本', '#details']);
 		await wrapper.findAll('.docs-content-width__option')[2]!.trigger('click');
 		expect(wrapper.attributes('data-content-width')).toBe('full');
 	});
@@ -587,7 +587,7 @@ describe('ResourceSlot', () => {
 		const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
 			.mockImplementation(function (this: HTMLElement) {
 				if (this === scroller) return { top: 40 } as DOMRect;
-				if (this.id === '%E5%9F%BA%E6%9C%AC') return { top: 150 } as DOMRect;
+				if (this.id === '基本') return { top: 150 } as DOMRect;
 				if (this.id === 'details') return { top: 260 } as DOMRect;
 				return { top: 0 } as DOMRect;
 			});
@@ -605,6 +605,101 @@ describe('ResourceSlot', () => {
 		wrapper.unmount();
 		rect.mockRestore();
 		scroller.remove();
+	});
+
+	it('resolves raw and percent-encoded hashes against Unicode heading ids', async () => {
+		load.mockResolvedValueOnce({ content: '# Initial' });
+		const scroller = document.createElement('div');
+		scroller.className = 'vc-scroller';
+		document.body.appendChild(scroller);
+		const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+			.mockImplementation(function (this: HTMLElement) {
+				if (this === scroller) return { top: 0 } as DOMRect;
+				if (this.id === '基本') return { top: 90 } as DOMRect;
+				return { top: 0 } as DOMRect;
+			});
+		route.hash = '#基本';
+		const wrapper = mount(ResourceSlot, {
+			props: { name: 'content' },
+			attachTo: scroller
+		});
+		await vi.waitFor(() => expect(scroller.scrollTop).toBe(90));
+		scroller.scrollTop = 0;
+		route.hash = '#%E5%9F%BA%E6%9C%AC';
+		await vi.waitFor(() => expect(scroller.scrollTop).toBe(90));
+
+		wrapper.unmount();
+		rect.mockRestore();
+		scroller.remove();
+	});
+
+	it('re-aligns the hash target while content above grows until the user scrolls', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		const observers: Array<{ callback: () => void; disconnected: boolean; targets: Element[] }> = [];
+		vi.stubGlobal('ResizeObserver', class {
+			entry: { callback: () => void; disconnected: boolean; targets: Element[] };
+			constructor(callback: () => void) {
+				this.entry = { callback, disconnected: false, targets: [] };
+				observers.push(this.entry);
+			}
+
+			observe(target: Element) {
+				this.entry.targets.push(target);
+			}
+
+			disconnect() {
+				this.entry.disconnected = true;
+			}
+		});
+		// 只关注观察 Markdown 根节点的实例，忽略大纲等组件自身的 ResizeObserver。
+		const active = () => observers.filter(item => !item.disconnected
+			&& item.targets.some(target => target.classList.contains('markdown')));
+		const notify = () => active().forEach(item => item.callback());
+		load.mockResolvedValueOnce({ content: '# Initial' });
+		route.hash = '#details';
+		const scroller = document.createElement('div');
+		scroller.className = 'vc-scroller';
+		document.body.appendChild(scroller);
+		let top = 200;
+		const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+			.mockImplementation(function (this: HTMLElement) {
+				if (this === scroller) return { top: 0 } as DOMRect;
+				if (this.id === 'details') return { top } as DOMRect;
+				return { top: 0 } as DOMRect;
+			});
+		const wrapper = mount(ResourceSlot, {
+			props: { name: 'content' },
+			attachTo: scroller
+		});
+		await vi.waitFor(() => expect(scroller.scrollTop).toBe(200));
+		// 重复定位只保留最新一次观察。
+		expect(active()).toHaveLength(1);
+		expect(active()[0]!.targets).toEqual([wrapper.find('.markdown').element]);
+
+		// 上方图片加载后标题下移 300px，观察器触发时重新对齐。
+		top = 300;
+		notify();
+		expect(scroller.scrollTop).toBe(500);
+
+		// 用户开始滚动后不再抢夺位置。
+		window.dispatchEvent(new Event('wheel'));
+		expect(active()).toHaveLength(0);
+		notify();
+		expect(scroller.scrollTop).toBe(500);
+
+		// 未交互时 3 秒后自动停止。
+		route.hash = '';
+		await flushPromises();
+		route.hash = '#details';
+		await vi.waitFor(() => expect(active()).toHaveLength(1));
+		vi.advanceTimersByTime(3000);
+		expect(active()).toHaveLength(0);
+
+		wrapper.unmount();
+		rect.mockRestore();
+		scroller.remove();
+		vi.unstubAllGlobals();
+		vi.useRealTimers();
 	});
 
 	it('switches URL rendering between page JSON and SFC while preserving source query and hash', async () => {

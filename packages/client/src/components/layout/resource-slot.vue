@@ -81,7 +81,7 @@ import {
 } from '../../utils/components';
 import { getDocsConfig, getDocsRuntime } from '../../utils/runtime';
 import { resolveInlineSidebar } from '../../utils/sidebar';
-import { markdownArticleKey } from '../../utils/outline';
+import { getHashIdCandidates, markdownArticleKey } from '../../utils/outline';
 import { omitRouteQuery } from '../../utils/query';
 import { resolveRouteContent } from '../../utils/content';
 import { acquirePreviewStyles, parsePreviewStyleUrls } from '../../modules/preview/styles';
@@ -189,17 +189,10 @@ const releaseTransitionHeight = async (current: number) => {
 };
 
 const getHashTarget = (hash: string) => {
-	const raw = hash.replace(/^#/, '');
-	if (!raw || !root.value) return;
-	let decoded = raw;
-	try {
-		decoded = decodeURIComponent(raw);
-	} catch {
-		// 格式异常的锚点仍可能与第三方元素的原始 ID 匹配。
-	}
-	const candidates = new Set([raw, decoded, encodeURIComponent(decoded)]);
+	const candidates = getHashIdCandidates(hash);
+	if (!candidates.length || !root.value) return;
 	return [...root.value.querySelectorAll<HTMLElement>('[id], [name]')]
-		.find(element => candidates.has(element.id) || candidates.has(element.getAttribute('name') || ''));
+		.find(element => candidates.includes(element.id) || candidates.includes(element.getAttribute('name') || ''));
 };
 
 /**
@@ -268,9 +261,55 @@ const normalizeMarkdownLinks = async (current = generation) => {
 };
 
 /**
+ * 把目标顶端对齐到所在 VcScroller；不在 Scroller 中时退回 scrollIntoView。
+ * @param target 锚点元素。
+ */
+const alignMarkdownTarget = (target: HTMLElement) => {
+	const scroller = target.closest<HTMLElement>('.vc-scroller');
+	if (scroller) {
+		scroller.scrollTop += target.getBoundingClientRect().top
+			- scroller.getBoundingClientRect().top;
+		return;
+	}
+	target.scrollIntoView?.({ block: 'start' });
+};
+
+const HASH_HOLD_MS = 3000;
+const HASH_RELEASE_EVENTS = ['wheel', 'touchmove', 'keydown', 'pointerdown'] as const;
+let releaseHashHold: (() => void) | undefined;
+
+/**
+ * 首次对齐后，上方未声明尺寸的图片和 Playground 仍会撑高正文，使锚点下移。
+ * 在一段时间内观察 Markdown 根节点尺寸，每次变化都重新对齐；用户一旦
+ * 滚轮、触摸、按键或点击便立即停止，不与用户争夺滚动位置。
+ * @param hash 需要保持对齐的锚点。
+ * @param current 当前已渲染 Markdown 所属的资源代次。
+ */
+const holdMarkdownHash = (hash: string, current: number) => {
+	releaseHashHold?.();
+	const el = markdown.value?.$el instanceof Element ? markdown.value.$el : root.value;
+	if (!el || typeof ResizeObserver === 'undefined') return;
+	const release = () => {
+		observer.disconnect();
+		clearTimeout(timer);
+		HASH_RELEASE_EVENTS.forEach(type => window.removeEventListener(type, release, true));
+		if (releaseHashHold === release) releaseHashHold = undefined;
+	};
+	const observer = new ResizeObserver(() => {
+		if (current !== generation) return release();
+		const target = getHashTarget(hash);
+		if (target) alignMarkdownTarget(target);
+	});
+	const timer = setTimeout(release, HASH_HOLD_MS);
+	HASH_RELEASE_EVENTS.forEach(type => window.addEventListener(type, release, { capture: true, passive: true }));
+	observer.observe(el);
+	releaseHashHold = release;
+};
+
+/**
  * 在 VcScroller 内定位 Markdown 锚点，而不是滚动 window。
- * markdown-it 生成的 ID 可能经过编码，而 Vue Router 暴露的 hash 可能
- * 已解码，因此需要同时兼容两种形式。
+ * 标题 id 保留 Unicode 原文，而旧链接或复制出的地址可能经过编码，
+ * 因此按原值与解码值同时匹配。
  * @param hash 需要定位的锚点，包含开头的井号。
  * @param current 当前已渲染 Markdown 所属的资源代次。
  */
@@ -285,13 +324,9 @@ const scrollToMarkdownHash = async (hash: string, current = generation) => {
 		if (current !== generation) return;
 		target = getHashTarget(hash);
 	}
-	const scroller = target?.closest<HTMLElement>('.vc-scroller');
-	if (target && scroller) {
-		scroller.scrollTop += target.getBoundingClientRect().top
-			- scroller.getBoundingClientRect().top;
-		return;
-	}
-	target?.scrollIntoView?.({ block: 'start' });
+	if (!target) return;
+	alignMarkdownTarget(target);
+	holdMarkdownHash(hash, current);
 };
 
 const applyContent = (value: string, current = generation) => {
@@ -561,6 +596,7 @@ watch(sidebarItems, (value) => {
 });
 onBeforeUnmount(() => {
 	generation += 1;
+	releaseHashHold?.();
 	releaseStyles?.();
 	clear();
 	if (props.name === 'sidebar') setSidebarItems(null);

@@ -91,28 +91,35 @@ export const buildOutlineTree = (
 };
 
 /**
+ * hash 可能对应的元素 id：原值与解码值。标题 id 现保留 Unicode 原文，
+ * 解码值让旧版 `#%E6%A6%82…` 链接仍能命中；原值兼容含 `%` 的自定义 id
+ * 以及 Router 已解码的 hash。
+ * @param hash 当前 hash，可带井号。
+ * @returns 去重后的候选 id；空 hash 返回空数组。
+ */
+export const getHashIdCandidates = (hash: string) => {
+	const raw = hash.replace(/^#/, '');
+	if (!raw) return [];
+	try {
+		const decoded = decodeURIComponent(raw);
+		return decoded === raw ? [raw] : [raw, decoded];
+	} catch {
+		// 非法百分号序列仍可能与元素原始 id 匹配。
+		return [raw];
+	}
+};
+
+/**
  * 把路由 hash 对上 Markdown 标题 id，兼容编码和未编码两种形式。
  * @param hash 当前 hash，可带井号。
  * @param ids 已收集的标题 id。
  * @returns 匹配到的原始 id；没有匹配时为空字符串。
  */
 export const matchOutlineHeadingId = (hash: string, ids: Iterable<string>) => {
-	const raw = hash.replace(/^#/, '');
-	if (!raw) return '';
-	let decoded = raw;
-	try {
-		decoded = decodeURIComponent(raw);
-	} catch {
-		// 非法百分号序列仍可能与元素原始 id 匹配。
-	}
-	const candidates = new Set([raw, decoded]);
-	try {
-		candidates.add(encodeURIComponent(decoded));
-	} catch {
-		// 编码失败时只比较原始值。
-	}
+	const candidates = getHashIdCandidates(hash);
+	if (!candidates.length) return '';
 	for (const id of ids) {
-		if (candidates.has(id)) return id;
+		if (candidates.includes(id)) return id;
 	}
 	return '';
 };

@@ -143,7 +143,7 @@ $sign: md;
 			& ul[#{$sign}],
 			& ol[#{$sign}],
 			& dl[#{$sign}],
-			& table[#{$sign}],
+			& .docs-markdown-table[#{$sign}],
 			& pre[#{$sign}] {
 				margin-top: 0;
 				margin-bottom: 24px;
@@ -417,6 +417,11 @@ $sign: md;
 				margin-bottom: 16px;
 			}
 
+			& .docs-markdown-table[#{$sign}] {
+				max-width: 100%;
+				overflow-x: auto;
+			}
+
 			& table[#{$sign}] {
 				display: table;
 				width: 100%;
@@ -509,6 +514,7 @@ $sign: md;
 			}
 
 			& img[#{$sign}] {
+				height: auto;
 				max-width: 100%;
 				background-color: var(--docs-background-color-lightest, #fff);
 				border-radius: 6px;
@@ -518,11 +524,12 @@ $sign: md;
 			& figure img,
 			& p[#{$sign}] > img:only-child {
 				display: block;
+				height: auto;
 				max-width: 100%;
-				margin-inline: auto;
 				background-color: var(--docs-background-color-lightest, #fff);
 				border-radius: 6px;
 				box-sizing: content-box;
+				margin-inline: auto;
 			}
 
 			& img[align=right][#{$sign}] {

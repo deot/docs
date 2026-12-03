@@ -23,6 +23,7 @@
 </template>
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { matchMarkdownTabId } from './tab-query';
 import type { MarkdownTabQueryAdapter } from './tab-query';
 
 export interface MarkdownTabsNavItem {
@@ -51,9 +52,8 @@ const tabButtonId = (id: string) => `${props.groupId}-tab-${id}`;
 const tabPanelId = (id: string) => `${props.groupId}-panel-${id}`;
 
 const resolveActive = () => {
-	const fromQuery = props.adapter.get();
-	const matched = props.items.find(item => item.id === fromQuery);
-	activeId.value = matched?.id || props.items[0]?.id || '';
+	const ids = props.items.map(item => item.id);
+	activeId.value = matchMarkdownTabId(props.adapter.get(), ids) || ids[0] || '';
 };
 
 const syncPanels = () => {

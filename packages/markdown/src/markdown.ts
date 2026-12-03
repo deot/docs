@@ -3,6 +3,7 @@ import anchor from 'markdown-it-anchor';
 import mdContainer from 'markdown-it-container';
 import markdownIt from 'markdown-it';
 import JSON5 from 'json5';
+import { slugify } from '@deot/docs-playground';
 import type { PlaygroundFiles, PlaygroundView, PlaygroundViewport } from '@deot/docs-playground';
 import type { MarkdownPlaygroundConfig } from './types';
 import { collectPlaygroundWarnings } from './playground-warnings';
@@ -60,9 +61,12 @@ config
 
 	.plugin('anchor')
 	.use(anchor, [{
+		slugify,
 		permalink: anchor.permalink.linkInsideHeader({
 			placement: 'before',
-			symbol: '#'
+			symbol: '#',
+			// 读屏器不应把每个标题读成「# …」，标题自身文本已是可访问名称。
+			ariaHidden: true
 		})
 	}])
 	.end()
@@ -116,17 +120,11 @@ const parseTabFenceTitle = (info: string) => {
 	return trimmed;
 };
 /**
- * 生成 `?tab=` 使用的 id：小写、空白变 `-`；含非 ASCII 时与标题锚点一致做 encodeURIComponent。
+ * 生成 `?tab=` 使用的 id，与标题锚点共用 {@link slugify}（保留 Unicode）。
  * @param title Tab 显示名。
  * @returns 可写入 query 的 id；标题为空时返回空串。
  */
-export const toMarkdownTabId = (title: string) => {
-	const normalized = title.trim().toLowerCase().replace(/\s+/gu, '-');
-	if (!normalized) return '';
-	return /[^\x20-\x7E]/u.test(normalized)
-		? encodeURIComponent(normalized)
-		: normalized;
-};
+export const toMarkdownTabId = (title: string) => slugify(title);
 const PLAYGROUND_VIEWS = ['runtime', 'files'] as const satisfies readonly PlaygroundView[];
 const isPlaygroundView = (value: unknown): value is PlaygroundView => (
 	typeof value === 'string' && (PLAYGROUND_VIEWS as readonly string[]).includes(value)
@@ -511,6 +509,21 @@ md.renderer.renderAttrs = (token) => {
 
 	return renderAttrs(token);
 };
+
+// 图片通常不带宽高，懒加载与异步解码避免首屏阻塞；显式声明的属性保持不变。
+const renderImage = md.renderer.rules.image!;
+md.renderer.rules.image = (tokens, idx, options, env, self) => {
+	const token = tokens[idx];
+	if (!token.attrGet('loading')) token.attrSet('loading', 'lazy');
+	if (!token.attrGet('decoding')) token.attrSet('decoding', 'async');
+	return renderImage(tokens, idx, options, env, self);
+};
+
+// 宽表格放进可横向滚动的容器，避免窄屏下被正文列裁切。
+md.renderer.rules.table_open = (tokens, idx, options, _env, self) =>
+	`<div class="docs-markdown-table" ${HTML_MD_SIGN}>\n${self.renderToken(tokens, idx, options)}`;
+md.renderer.rules.table_close = (tokens, idx, options, _env, self) =>
+	`${self.renderToken(tokens, idx, options)}</div>\n`;
 
 export const Markdown = md;
 

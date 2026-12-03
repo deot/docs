@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 
 import { collectMarkdownHeadings, getMarkdownHeadingTitle } from '../src/headings';
+import { Markdown } from '../src/markdown';
+
+vi.mock('@deot/docs-playground', () => import('../../playground/src/utils'));
 
 const heading = (html: string) => {
 	const root = document.createElement('div');
@@ -41,5 +44,16 @@ describe('markdown headings', () => {
 		const onlyTitle = document.createElement('div');
 		onlyTitle.innerHTML = '<h1 id="title">Title</h1>';
 		expect(collectMarkdownHeadings(onlyTitle).map(item => item.id)).toEqual(['title']);
+	});
+
+	it('collects rendered headings with Unicode ids and hidden permalinks', () => {
+		const root = document.createElement('div');
+		root.innerHTML = Markdown.render('## 概览\n\n### Tip / Warning\n');
+		const anchors = [...root.querySelectorAll('.header-anchor')];
+		expect(anchors.every(anchor => anchor.getAttribute('aria-hidden') === 'true')).toBe(true);
+		expect(collectMarkdownHeadings(root).map(item => [item.id, item.text])).toEqual([
+			['概览', '概览'],
+			['tip-/-warning', 'Tip / Warning']
+		]);
 	});
 });
