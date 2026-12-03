@@ -1,8 +1,6 @@
 import type { MarkdownIndicatorConfig, MarkdownIndicatorOptions } from '@deot/docs-markdown';
 import type { RendererIssue } from '@deot/docs-renderer';
 
-export type DocsMarkdownTheme = 'default' | 'traditional';
-
 export interface DocsMarkdownOptions {
 	/**
 	 * 文档指示器。`false` 关闭；`true` 或对象开启，对象可配位置、预览等。
@@ -40,7 +38,7 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> => (
  * @param value 原始 indicator。
  * @returns 可供 Markdown 组件使用的配置。
  */
-export const normalizeDocsMarkdownIndicator = (
+const normalizeDocsMarkdownIndicator = (
 	value: unknown
 ): MarkdownIndicatorConfig | undefined => {
 	if (value === true || value === false) return value;
@@ -63,7 +61,7 @@ export const normalizeDocsMarkdownIndicator = (
  * @param value 原始 options。
  * @returns 可写入模块 props 的 options。
  */
-export const normalizeDocsMarkdownOptions = (value: unknown): DocsMarkdownOptions | undefined => {
+const normalizeDocsMarkdownOptions = (value: unknown): DocsMarkdownOptions | undefined => {
 	if (!isPlainObject(value)) return undefined;
 	const options: DocsMarkdownOptions = { ...value };
 	if ('indicator' in options) {

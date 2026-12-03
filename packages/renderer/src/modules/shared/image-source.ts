@@ -38,7 +38,7 @@ export const isDirectImageSource = (value: unknown) => {
  * @param value 控件或文档里的原始字符串。
  * @returns data URL、blob 或裸 base64 为 true。
  */
-export const shouldSkipAssetResolve = (value: unknown) => {
+const shouldSkipAssetResolve = (value: unknown) => {
 	const source = trimSource(value);
 	return DATA_IMAGE.test(source) || BLOB_IMAGE.test(source) || isRawImageBase64(source);
 };
@@ -48,7 +48,7 @@ export const shouldSkipAssetResolve = (value: unknown) => {
  * @param value 控件或文档里的原始字符串。
  * @returns 相对路径为 true，https / data URL 为 false。
  */
-export const isWorkspaceImageSource = (value: unknown) => {
+const isWorkspaceImageSource = (value: unknown) => {
 	const source = trimSource(value);
 	if (!source || isDirectImageSource(source)) return false;
 	return !/^[a-z][a-z\d+.-]*:/i.test(source) && !source.startsWith('//');

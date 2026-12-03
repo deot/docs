@@ -13,11 +13,11 @@ export const isRendererDocument = (value: unknown): value is RendererDocument =>
 	Boolean(value && typeof value === 'object' && 'schemaVersion' in value)
 );
 
-export const isPageJsonSource = (value: unknown): value is string => (
+const isPageJsonSource = (value: unknown): value is string => (
 	typeof value === 'string' && /\.page\.json(?:$|[?#])/i.test(value)
 );
 
-export const isContentLocaleMap = (
+const isContentLocaleMap = (
 	value: unknown
 ): value is Record<string, DocsContent> => (
 	Boolean(
@@ -28,7 +28,7 @@ export const isContentLocaleMap = (
 	)
 );
 
-export const isHomeLikeContent = (content: unknown): boolean => {
+const isHomeLikeContent = (content: unknown): boolean => {
 	if (isRendererDocument(content) || isPageJsonSource(content)) return true;
 	if (!isContentLocaleMap(content)) return false;
 	return Object.values(content).some(item => (
@@ -43,7 +43,7 @@ export const isHomeLikeRoute = (routeConfig: DocsRouteConfig | undefined): boole
 	return isHomeLikeContent(routeConfig.content);
 };
 
-export const resolveLocalizedContent = (
+const resolveLocalizedContent = (
 	content: DocsLocalized<DocsContent> | undefined,
 	lang: string,
 	fallbackLang: string

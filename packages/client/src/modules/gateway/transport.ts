@@ -28,7 +28,7 @@ export const DEFAULT_REUSE_WINDOW = 30000;
 /**
  * 最近 settled 响应的条目上限，按插入顺序淘汰最旧项，防止正文常驻内存。
  */
-export const MAX_SETTLED_RESPONSES = 100;
+const MAX_SETTLED_RESPONSES = 100;
 
 const settledResponses = new Map<string, SettledResponse>();
 

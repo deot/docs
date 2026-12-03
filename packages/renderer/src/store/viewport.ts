@@ -22,7 +22,7 @@ export interface RendererViewportState {
 	guideY: number[];
 }
 
-export const createViewportState = (): RendererViewportState => ({
+const createViewportState = (): RendererViewportState => ({
 	scale: 1,
 	scrollLeft: 0,
 	scrollTop: 0,

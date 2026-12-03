@@ -21,7 +21,7 @@ interface BundleResult {
 	output: Array<BundleChunk | BundleAsset>;
 }
 
-export const WORKSPACE_MODULE_PREFIX = '/__docs/module/';
+const WORKSPACE_MODULE_PREFIX = '/__docs/module/';
 
 const BUNDLED_SPECIFIERS = new Set([
 	'vue/jsx-runtime',
@@ -136,7 +136,7 @@ const directorySignature = (directory: string) => {
 };
 
 // 裸导入留给 Playground import map。`vue/jsx-runtime` 打进包，避免 iframe 缺少这条映射。
-export const isWorkspaceModuleExternal = (id: string) => {
+const isWorkspaceModuleExternal = (id: string) => {
 	if (!id || id.startsWith('\0') || id.startsWith('.') || path.isAbsolute(id)) return false;
 	if (BUNDLED_SPECIFIERS.has(id)) return false;
 	return true;

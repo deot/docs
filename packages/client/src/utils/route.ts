@@ -7,7 +7,7 @@ import type { DocsConfig, DocsRoute } from '../types';
  * @param value 原始路径。
  * @returns 以 `/` 开头的路径。
  */
-export const ensureLeadingSlash = (value: string) => (value.startsWith('/') ? value : `/${value}`);
+const ensureLeadingSlash = (value: string) => (value.startsWith('/') ? value : `/${value}`);
 
 /**
  * 去掉空段后重新拼接路径。

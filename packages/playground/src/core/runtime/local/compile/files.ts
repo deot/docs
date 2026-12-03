@@ -42,7 +42,7 @@ export const basename = (filename: string): string => {
 	return index === -1 ? path : path.slice(index + 1);
 };
 
-export const joinVirtualPath = (baseDir: string, relative: string): string => {
+const joinVirtualPath = (baseDir: string, relative: string): string => {
 	const rel = String(relative || '').replace(/\\/gu, '/');
 	if (rel.startsWith('/')) return normalizeVirtualPath(rel);
 	const base = normalizeVirtualPath(baseDir);
@@ -187,7 +187,7 @@ export const isInsideRoot = (filename: string, root: string): boolean => {
  * @param includeDynamic 是否收集动态导入；local 运行时在调用时单独加载。
  * @returns 按出现顺序收集到的说明符。
  */
-export const listImportSpecifiers = (code: string, includeDynamic = true): string[] => {
+const listImportSpecifiers = (code: string, includeDynamic = true): string[] => {
 	const result: string[] = [];
 	const source = String(code || '');
 	const re = includeDynamic
