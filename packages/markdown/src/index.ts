@@ -12,12 +12,14 @@ export type {
 	DocsCheckPlayground
 } from './check';
 export { collectMarkdownHeadings, getMarkdownHeadingTitle } from './headings';
+export { useDocsScrollHost } from './scroll-host';
 export {
 	createHistoryTabQueryAdapter,
 	markdownTabQueryKey
 } from './tab-query';
 export type { MarkdownTabQueryAdapter } from './tab-query';
 export type { MarkdownHeading } from './headings';
+export type { DocsParentScroller, DocsScrollHostOptions, DocsScrollMetrics } from './scroll-host';
 export type { MarkdownSearchDocument, MarkdownSearchSection } from './markdown';
 export type {
 	MarkdownIndicatorConfig,

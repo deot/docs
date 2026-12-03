@@ -1,11 +1,5 @@
 import type { InjectionKey, Ref } from 'vue';
-
-export interface OutlineHeading {
-	element: HTMLElement;
-	id: string;
-	level: number;
-	text: string;
-}
+import type { MarkdownHeading } from '@deot/docs-markdown';
 
 export interface OutlineItem {
 	children: OutlineItem[];
@@ -16,59 +10,13 @@ export interface OutlineItem {
 
 export const markdownArticleKey: InjectionKey<Ref<HTMLElement | undefined>> = Symbol('docs-markdown-article');
 
-const HEADING_SELECTOR = 'h1[id], h2[id], h3[id], h4[id], h5[id], h6[id]';
-const SKIP_CLOSEST = [
-	'pre',
-	'.docs-markdown-code-preview',
-	'[data-playground][data-code]',
-	'[data-playground][data-files]',
-	'.docs-markdown-tabs__panel[hidden]'
-].join(', ');
-
-/**
- * 去掉 markdown-it-anchor 的井号后，读取标题的可见文案。
- * @param element 当前标题节点。
- * @returns 单行章节标题。
- */
-export const getOutlineHeadingTitle = (element: HTMLElement) => {
-	const clone = element.cloneNode(true) as HTMLElement;
-	clone.querySelectorAll('.header-anchor').forEach(node => node.remove());
-	return (clone.textContent || '').replace(/\s+/g, ' ').trim();
-};
-
-/**
- * 从已渲染的 Markdown 中收集带 id 的标题。
- * 忽略代码块 / Playground 内部标题；有章节标题时不把页面 h1 算进去。
- * @param root Markdown 所在容器。
- * @returns 大纲条目，按出现顺序排列。
- */
-export const collectOutlineHeadings = (
-	root: ParentNode | null | undefined
-): OutlineHeading[] => {
-	if (!root || !('querySelectorAll' in root)) return [];
-	return [...root.querySelectorAll<HTMLElement>(HEADING_SELECTOR)]
-		.filter(element => (
-			!element.closest(SKIP_CLOSEST)
-			&& Boolean(getOutlineHeadingTitle(element))
-		))
-		.map(element => ({
-			element,
-			id: element.id,
-			level: Number(element.tagName.slice(1)),
-			text: getOutlineHeadingTitle(element)
-		}))
-		.filter((item, _, headings) => (
-			item.level > 1 || headings.every(heading => heading.level === 1)
-		));
-};
-
 /**
  * 按标题层级把扁平大纲收成树，供嵌套列表渲染。
  * @param headings 扁平标题列表。
  * @returns 嵌套大纲树。
  */
 export const buildOutlineTree = (
-	headings: Array<Pick<OutlineHeading, 'id' | 'level' | 'text'>>
+	headings: Array<Pick<MarkdownHeading, 'id' | 'level' | 'text'>>
 ): OutlineItem[] => {
 	const root: OutlineItem[] = [];
 	const stack: OutlineItem[] = [];
@@ -133,7 +81,7 @@ export const matchOutlineHeadingId = (hash: string, ids: Iterable<string>) => {
  * @returns 当前标题 id。
  */
 export const findActiveOutlineId = (
-	headings: Array<Pick<OutlineHeading, 'id' | 'element'>>,
+	headings: Array<Pick<MarkdownHeading, 'id' | 'element'>>,
 	options: {
 		isScrollEnd?: boolean;
 		threshold: number;

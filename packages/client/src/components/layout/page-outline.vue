@@ -31,7 +31,6 @@ import {
 	h,
 	inject,
 	nextTick,
-	onBeforeUnmount,
 	ref,
 	shallowRef,
 	watch,
@@ -39,31 +38,23 @@ import {
 	type PropType
 } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { getScroller } from '@deot/helper-dom';
 import { Scroller } from '@deot/vc';
 import { useLocale } from '@deot/docs-locale';
+import { collectMarkdownHeadings, useDocsScrollHost } from '@deot/docs-markdown';
 import type { ScrollerExposed } from '@deot/vc';
+import type { MarkdownHeading } from '@deot/docs-markdown';
 import {
 	buildOutlineTree,
 	capOutlineMaxHeight,
-	collectOutlineHeadings,
 	findActiveOutlineId,
 	matchOutlineHeadingId,
 	markdownArticleKey,
 	OUTLINE_CHROME,
 	resolveOutlineScrollerHeight,
-	type OutlineHeading,
 	type OutlineItem
 } from '../../utils/outline';
 
 defineOptions({ name: 'DocsPageOutline' });
-
-// 注入的父级 Scroller 可能缺少这些字段（旧版本或非 vc 实现），按可选处理。
-type OptionalScrollerKeys = 'clientHeight' | 'off' | 'on' | 'scrollHeight' | 'scrollTop' | 'wrapper';
-type ParentScrollerContext = Omit<ScrollerExposed, OptionalScrollerKeys>
-	& Partial<Pick<ScrollerExposed, OptionalScrollerKeys>>;
-
-type ScrollHost = HTMLElement | Window;
 
 const SCROLL_THRESHOLD = 80;
 
@@ -117,21 +108,13 @@ const props = defineProps<{ target?: HTMLElement }>();
 const route = useRoute();
 const router = useRouter();
 const { t } = useLocale();
-const parentScroller = inject<ParentScrollerContext | null>('vc-scroller', null);
 const injectedArticle = inject(markdownArticleKey, ref<HTMLElement>());
 const outlineRoot = ref<HTMLElement>();
 const outlineScroller = ref<ScrollerExposed>();
-const headings = shallowRef<OutlineHeading[]>([]);
+const headings = shallowRef<MarkdownHeading[]>([]);
 const activeId = ref('');
 const maxHeight = ref(0);
 const listSize = ref(0);
-let observer: MutationObserver | undefined;
-let sizeObserver: ResizeObserver | undefined;
-let scrollHost: ScrollHost | undefined;
-let usesParentScroller = false;
-let refreshFrame = 0;
-let activeFrame = 0;
-let targetGeneration = 0;
 
 const tree = computed(() => buildOutlineTree(headings.value));
 const outlineTrackHeight = computed(() => Math.max(0, maxHeight.value - OUTLINE_CHROME));
@@ -147,52 +130,10 @@ const rootStyle = computed<CSSProperties>(() => ({
 
 const source = computed(() => props.target || injectedArticle.value);
 
-const getScrollHost = (): ScrollHost => getScroller(source.value) || window;
-
-const getScrollHostTop = () => {
-	if (usesParentScroller) {
-		return parentScroller?.wrapper?.getBoundingClientRect().top || 0;
-	}
-	return scrollHost instanceof HTMLElement
-		? scrollHost.getBoundingClientRect().top
-		: 0;
-};
-
-const getScrollHostClientHeight = () => {
-	if (usesParentScroller) {
-		return parentScroller?.wrapper?.clientHeight
-			|| parentScroller?.clientHeight
-			|| 0;
-	}
-	if (scrollHost instanceof HTMLElement) return scrollHost.clientHeight;
-	return window.innerHeight;
-};
-
-const isScrollEnd = () => {
-	let clientHeight: number;
-	let scrollHeight: number;
-	let scrollTop: number;
-	if (usesParentScroller) {
-		clientHeight = parentScroller?.clientHeight || 0;
-		scrollHeight = parentScroller?.scrollHeight || 0;
-		scrollTop = parentScroller?.scrollTop || 0;
-	} else if (scrollHost instanceof HTMLElement) {
-		clientHeight = scrollHost.clientHeight;
-		scrollHeight = scrollHost.scrollHeight;
-		scrollTop = scrollHost.scrollTop;
-	} else {
-		clientHeight = window.innerHeight;
-		scrollHeight = document.documentElement.scrollHeight;
-		scrollTop = window.scrollY;
-	}
-	return scrollHeight > clientHeight
-		&& scrollTop + clientHeight >= scrollHeight - 1;
-};
-
 const updateMaxHeight = () => {
 	maxHeight.value = capOutlineMaxHeight(
 		source.value?.offsetHeight || 0,
-		getScrollHostClientHeight()
+		scrollHost.getViewportHeight()
 	);
 };
 
@@ -213,26 +154,20 @@ const followActiveLink = async () => {
 };
 
 const updateActiveId = () => {
-	activeFrame = 0;
 	if (!headings.value.length) {
 		activeId.value = '';
 		return;
 	}
 	const nextId = findActiveOutlineId(headings.value, {
-		isScrollEnd: isScrollEnd(),
-		threshold: getScrollHostTop() + SCROLL_THRESHOLD
+		isScrollEnd: scrollHost.isScrollEnd(),
+		threshold: scrollHost.getHostTop() + SCROLL_THRESHOLD
 	});
 	activeId.value = nextId || headings.value[0]!.id;
 	void followActiveLink();
 };
 
-const handleScroll = () => {
-	if (!activeFrame) activeFrame = requestAnimationFrame(updateActiveId);
-};
-
 const refreshHeadings = () => {
-	refreshFrame = 0;
-	headings.value = collectOutlineHeadings(source.value);
+	headings.value = collectMarkdownHeadings(source.value);
 	updateMaxHeight();
 	updateActiveId();
 	void nextTick(() => {
@@ -241,65 +176,13 @@ const refreshHeadings = () => {
 	});
 };
 
-const scheduleRefresh = () => {
-	if (!refreshFrame) refreshFrame = requestAnimationFrame(refreshHeadings);
-};
-
-const cleanupTarget = () => {
-	observer?.disconnect();
-	observer = undefined;
-	sizeObserver?.disconnect();
-	sizeObserver = undefined;
-	window.removeEventListener('resize', updateMaxHeight);
-	if (usesParentScroller) parentScroller?.off?.(handleScroll);
-	else if (scrollHost) scrollHost.removeEventListener('scroll', handleScroll);
-	usesParentScroller = false;
-	scrollHost = undefined;
-};
-
-const setupTarget = async () => {
-	const generation = ++targetGeneration;
-	cleanupTarget();
-	await nextTick();
-	if (generation !== targetGeneration) return;
-	if (!source.value) {
-		headings.value = [];
-		activeId.value = '';
-		return;
-	}
-	refreshHeadings();
-	try {
-		usesParentScroller = Boolean(parentScroller?.on);
-		if (usesParentScroller) {
-			parentScroller?.on?.(handleScroll);
-			scrollHost = parentScroller?.wrapper || window;
-		} else {
-			scrollHost = getScrollHost();
-			scrollHost.addEventListener('scroll', handleScroll, { passive: true });
-		}
-	} catch {
-		usesParentScroller = false;
-		scrollHost = window;
-		window.addEventListener('scroll', handleScroll, { passive: true });
-	}
-	window.addEventListener('resize', updateMaxHeight, { passive: true });
-	observer = new MutationObserver(scheduleRefresh);
-	observer.observe(source.value, {
-		childList: true,
-		characterData: true,
-		subtree: true
-	});
-	if (typeof ResizeObserver !== 'undefined') {
-		sizeObserver = new ResizeObserver(updateMaxHeight);
-		sizeObserver.observe(source.value);
-		if (usesParentScroller && parentScroller?.wrapper) {
-			sizeObserver.observe(parentScroller.wrapper);
-		} else if (scrollHost instanceof HTMLElement) {
-			sizeObserver.observe(scrollHost);
-		}
-	}
-	refreshHeadings();
-};
+// 订阅 Scroller 失败时由 useDocsScrollHost 回退到 window；无正文时 refreshHeadings 清空大纲。
+const scrollHost = useDocsScrollHost(source, {
+	onMutate: refreshHeadings,
+	onResize: updateMaxHeight,
+	onScroll: updateActiveId,
+	onTarget: refreshHeadings
+});
 
 const scrollHeadingIntoView = (id: string) => {
 	const target = headings.value.find(item => item.id === id)?.element;
@@ -332,7 +215,6 @@ const handleSelect = async (event: MouseEvent, id: string) => {
 	scrollHeadingIntoView(id);
 };
 
-watch(source, setupTarget, { immediate: true, flush: 'post' });
 watch(() => route.hash, () => {
 	if (!headings.value.length) return;
 	const fromHash = matchOutlineHeadingId(
@@ -340,12 +222,6 @@ watch(() => route.hash, () => {
 		headings.value.map(item => item.id)
 	);
 	if (fromHash) activeId.value = fromHash;
-});
-onBeforeUnmount(() => {
-	targetGeneration += 1;
-	cleanupTarget();
-	if (refreshFrame) cancelAnimationFrame(refreshFrame);
-	if (activeFrame) cancelAnimationFrame(activeFrame);
 });
 </script>
 <style lang="scss">

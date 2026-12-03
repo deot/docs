@@ -873,18 +873,16 @@ describe('markdown', () => {
 			const content = htmlElementOf(wrapper.get('.docs-markdown-reset'));
 			Object.defineProperty(content, 'offsetHeight', { configurable: true, value: 500 });
 			resizeObservers.forEach(observer => observer.callback());
-			await flushPromises();
-			expect(wrapper.get('.docs-markdown-indicator').attributes('style'))
-				.toContain('--docs-markdown-indicator-height: 500px');
+			await vi.waitFor(() => expect(wrapper.get('.docs-markdown-indicator').attributes('style'))
+				.toContain('--docs-markdown-indicator-height: 500px'));
 			expect(wrapper.get('.docs-markdown-indicator').attributes('style'))
 				.toContain('--docs-markdown-indicator-track-height: 364px');
 
 			Object.defineProperty(content, 'offsetHeight', { configurable: true, value: 1200 });
 			Object.defineProperty(host, 'clientHeight', { configurable: true, value: 900 });
 			resizeObservers.forEach(observer => observer.callback());
-			await flushPromises();
-			expect(wrapper.get('.docs-markdown-indicator').attributes('style'))
-				.toContain('--docs-markdown-indicator-height: 900px');
+			await vi.waitFor(() => expect(wrapper.get('.docs-markdown-indicator').attributes('style'))
+				.toContain('--docs-markdown-indicator-height: 900px'));
 			expect(wrapper.get('.docs-markdown-indicator').attributes('style'))
 				.toContain('--docs-markdown-indicator-track-height: 764px');
 
@@ -924,9 +922,8 @@ describe('markdown', () => {
 			});
 			host.dispatchEvent(new Event('scroll'));
 			resizeObservers.forEach(observer => observer.callback());
-			await flushPromises();
-			expect(wrapper.get('.docs-markdown-indicator').attributes('style'))
-				.toContain('--docs-markdown-indicator-height: 280px');
+			await vi.waitFor(() => expect(wrapper.get('.docs-markdown-indicator').attributes('style'))
+				.toContain('--docs-markdown-indicator-height: 280px'));
 
 			await wrapper.setProps({ locale: zhCN });
 			await flushPromises();
@@ -1016,9 +1013,8 @@ describe('markdown', () => {
 		vi.spyOn(wrapper.get('.docs-markdown-indicator').element as HTMLElement, 'getBoundingClientRect')
 			.mockReturnValue(box(200, 800, 600, 0));
 		window.dispatchEvent(new Event('resize'));
-		await flushPromises();
-		expect(htmlElementOf(wrapper.get('.docs-markdown-indicator__viewport')).style.left)
-			.toBe(`${80 - 200 + INDICATOR_RAIL_GAP}px`);
+		await vi.waitFor(() => expect(htmlElementOf(wrapper.get('.docs-markdown-indicator__viewport')).style.left)
+			.toBe(`${80 - 200 + INDICATOR_RAIL_GAP}px`));
 		wrapper.unmount();
 		layout.remove();
 	});
@@ -1084,6 +1080,7 @@ describe('markdown', () => {
 			toJSON: () => ({})
 		});
 		resizeObservers.forEach(observer => observer.callback());
+		frames.flush();
 		await flushPromises();
 		expect(wrapper.findAll('.docs-markdown-indicator__marker')[0].attributes('style'))
 			.toContain('top: 50%');
@@ -1132,6 +1129,7 @@ describe('markdown', () => {
 		viewport.hasPointerCapture = vi.fn(() => true);
 		viewport.releasePointerCapture = releasePointerCapture;
 
+		frames.request.mockClear();
 		host.dispatchEvent(new Event('scroll'));
 		host.dispatchEvent(new Event('scroll'));
 		expect(frames.request).toHaveBeenCalledTimes(1);

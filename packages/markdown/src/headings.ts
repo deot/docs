@@ -35,18 +35,15 @@ export const collectMarkdownHeadings = (
 	root: ParentNode | null | undefined
 ): MarkdownHeading[] => {
 	if (!root || !('querySelectorAll' in root)) return [];
-	return [...root.querySelectorAll<HTMLElement>(HEADING_SELECTOR)]
-		.filter(element => (
-			!element.closest(SKIP_CLOSEST)
-			&& Boolean(getMarkdownHeadingTitle(element))
-		))
-		.map(element => ({
-			element,
-			id: element.id,
-			level: Number(element.tagName.slice(1)),
-			text: getMarkdownHeadingTitle(element)
-		}))
-		.filter((item, _, headings) => (
-			item.level > 1 || headings.every(heading => heading.level === 1)
-		));
+	const headings: MarkdownHeading[] = [];
+	for (const element of root.querySelectorAll<HTMLElement>(HEADING_SELECTOR)) {
+		if (element.closest(SKIP_CLOSEST)) continue;
+		const text = getMarkdownHeadingTitle(element);
+		if (!text) continue;
+		headings.push({ element, id: element.id, level: Number(element.tagName.slice(1)), text });
+	}
+	// 有章节标题时不把页面 h1 算进去；只有 h1 时保留。
+	return headings.some(heading => heading.level > 1)
+		? headings.filter(heading => heading.level > 1)
+		: headings;
 };

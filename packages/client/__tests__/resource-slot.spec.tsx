@@ -87,6 +87,9 @@ vi.mock('../src/modules/settings', async original => ({
 	}
 }));
 vi.mock('@deot/docs-markdown', async () => ({
+	// 大纲依赖真实的标题收集与滚动宿主。
+	collectMarkdownHeadings: (await import('../../markdown/src/headings')).collectMarkdownHeadings,
+	useDocsScrollHost: (await import('../../markdown/src/scroll-host')).useDocsScrollHost,
 	Markdown: (await import('vue')).defineComponent({
 		props: {
 			value: String,

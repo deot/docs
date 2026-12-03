@@ -45,7 +45,7 @@
 		</div>
 
 		<div
-			v-if="options.preview !== false && !dragging && hoveredMarker"
+			v-if="!dragging && hoveredMarker"
 			class="docs-markdown-indicator__preview"
 			:style="previewStyle"
 		>
@@ -65,16 +65,11 @@
 <script setup lang="ts">
 import {
 	computed,
-	inject,
-	nextTick,
-	onBeforeUnmount,
 	ref,
 	shallowRef,
 	watch
 } from 'vue';
-import { getScroller } from '@deot/helper-dom';
 import { useLocale } from '@deot/docs-locale';
-import type { ScrollerExposed } from '@deot/vc';
 import type { CSSProperties } from 'vue';
 import type { MarkdownIndicatorOptions } from './types';
 import {
@@ -87,32 +82,14 @@ import {
 	isMinimapMarkerInView
 } from './indicator-anchor';
 import { collectMarkdownHeadings } from './headings';
-
-type ScrollHost = HTMLElement | Window;
-type IndicatorScrollBehavior = 'auto' | 'smooth';
-
-interface ParentScrollerContext extends ScrollerExposed {
-	clientHeight?: number;
-	off?: (listener: () => void) => void;
-	on?: (listener: () => void) => void;
-	scrollHeight?: number;
-	scrollTop?: number;
-	wrapper?: HTMLElement;
-}
+import { useDocsScrollHost } from './scroll-host';
 
 interface IndicatorMarker {
-	content: string;
 	element: HTMLElement;
 	id: string;
 	isHeading: boolean;
 	ratio: number;
 	title: string;
-}
-
-interface ScrollMetrics {
-	clientHeight: number;
-	scrollHeight: number;
-	scrollTop: number;
 }
 
 const LAYOUT_SELECTOR = '.docs-layout';
@@ -126,9 +103,8 @@ const props = defineProps<{
 	options: MarkdownIndicatorOptions;
 	target?: HTMLElement;
 }>();
-const { lang: localeName, t } = useLocale();
+const { t } = useLocale();
 
-const parentScroller = inject<ParentScrollerContext | null>('vc-scroller', null);
 const indicatorRoot = ref<HTMLElement>();
 const viewport = ref<HTMLElement>();
 const rail = ref<HTMLElement>();
@@ -140,14 +116,7 @@ const dragging = ref(false);
 const cappedHeight = ref(0);
 const inlineAnchor = ref<number>();
 const windowBox = ref(getMinimapWindow(0, 0, 0));
-let observer: MutationObserver | undefined;
-let hostResizeObserver: ResizeObserver | undefined;
-let scrollHost: ScrollHost | undefined;
-let usesParentScroller = false;
 let captureTarget: HTMLElement | undefined;
-let refreshFrame = 0;
-let windowFrame = 0;
-let targetGeneration = 0;
 
 const toCssLength = (value: number | string | undefined, fallback: string) => (
 	typeof value === 'number' ? `${value}px` : value || fallback
@@ -182,9 +151,16 @@ const rootStyle = computed<CSSProperties>(() => ({
 	'--docs-markdown-indicator-top': toCssLength(props.options.top, '0px')
 }));
 
-const hoveredMarker = computed(() => typeof hoverIndex.value === 'number'
-	? markers.value[hoverIndex.value]
-	: undefined);
+/** 只为悬停中的刻度提取摘要，避免每次重扫都遍历全部正文块。 */
+const hoveredMarker = computed(() => {
+	if (props.options.preview === false || typeof hoverIndex.value !== 'number') return;
+	const marker = markers.value[hoverIndex.value];
+	if (!marker) return;
+	return {
+		content: getPreviewContent(marker.element, markers.value[hoverIndex.value + 1]?.element),
+		title: marker.title
+	};
+});
 
 const isMarkerInView = (index: number) => {
 	const marker = markers.value[index];
@@ -260,57 +236,6 @@ const getPreviewContent = (heading: HTMLElement, nextHeading?: HTMLElement) => {
 };
 
 /**
- * 获取 Markdown 使用的原生滚动宿主。
- * Scroller 组件由注入上下文优先处理；仅在没有 Scroller 时才向上查找普通滚动层。
- * @returns 当前文档使用的滚动容器。
- */
-const getScrollHost = (): ScrollHost => getScroller(props.target) || window;
-
-/**
- * 读取当前滚动容器的可视高度。
- * @returns 滚动容器 clientHeight，窗口滚动时回退到 innerHeight。
- */
-const getScrollHostClientHeight = () => {
-	if (usesParentScroller) {
-		return parentScroller?.wrapper?.clientHeight
-			|| parentScroller?.clientHeight
-			|| window.innerHeight;
-	}
-	if (scrollHost instanceof HTMLElement) return scrollHost.clientHeight;
-	return window.innerHeight;
-};
-
-/**
- * 读取主滚动的位置与尺寸，供可视窗口和 scrub 共用。
- * @returns 当前滚动偏移、可视高度和内容总高度。
- */
-const getScrollMetrics = (): ScrollMetrics => {
-	if (usesParentScroller) {
-		return {
-			clientHeight: parentScroller?.clientHeight
-				|| parentScroller?.wrapper?.clientHeight
-				|| 0,
-			scrollHeight: parentScroller?.scrollHeight
-				|| parentScroller?.wrapper?.scrollHeight
-				|| 0,
-			scrollTop: parentScroller?.scrollTop || 0
-		};
-	}
-	if (scrollHost instanceof HTMLElement) {
-		return {
-			clientHeight: scrollHost.clientHeight,
-			scrollHeight: scrollHost.scrollHeight,
-			scrollTop: scrollHost.scrollTop
-		};
-	}
-	return {
-		clientHeight: window.innerHeight,
-		scrollHeight: document.documentElement.scrollHeight,
-		scrollTop: window.scrollY
-	};
-};
-
-/**
  * 按正文、主滚动可视高度，以及 sticky 父级剩余空间封顶，避免盖住 footer。
  * @returns 指示器可用的最大高度，单位 px。
  */
@@ -328,7 +253,7 @@ const updateCappedHeight = () => {
 	cappedHeight.value = capStickyAvailableHeight(
 		capIndicatorMaxHeight(
 			props.target?.offsetHeight || 0,
-			getScrollHostClientHeight()
+			scrollHost.getViewportHeight()
 		),
 		getStickyAvailableHeight()
 	);
@@ -336,8 +261,7 @@ const updateCappedHeight = () => {
 
 /** 根据主滚动位置更新小地图可视窗口和当前刻度。 */
 const updateWindow = () => {
-	windowFrame = 0;
-	const metrics = getScrollMetrics();
+	const metrics = scrollHost.getMetrics();
 	windowBox.value = getMinimapWindow(
 		metrics.scrollTop,
 		metrics.clientHeight,
@@ -388,28 +312,18 @@ const updateLayout = () => {
 	updateWindow();
 };
 
-/** 跟随滚动容器、正文和指示器自身的尺寸变化。 */
-const observeHostSize = () => {
-	hostResizeObserver?.disconnect();
-	hostResizeObserver = undefined;
-	if (typeof ResizeObserver !== 'undefined') {
-		hostResizeObserver = new ResizeObserver(updateLayout);
-		const host = usesParentScroller
-			? parentScroller?.wrapper
-			: (scrollHost instanceof HTMLElement ? scrollHost : undefined);
-		if (host) hostResizeObserver.observe(host);
-		if (props.target) hostResizeObserver.observe(props.target);
-		if (viewport.value) hostResizeObserver.observe(viewport.value);
-		if (indicatorRoot.value) hostResizeObserver.observe(indicatorRoot.value);
-		const parent = indicatorRoot.value?.parentElement;
-		if (parent) hostResizeObserver.observe(parent);
-		const layout = indicatorRoot.value?.closest(LAYOUT_SELECTOR);
-		if (layout instanceof HTMLElement) hostResizeObserver.observe(layout);
-		const startRail = layout?.querySelector(RAIL_START_SELECTOR);
-		const endRail = layout?.querySelector(RAIL_END_SELECTOR);
-		if (startRail instanceof HTMLElement) hostResizeObserver.observe(startRail);
-		if (endRail instanceof HTMLElement) hostResizeObserver.observe(endRail);
-	}
+/** 额外跟随指示器自身、sticky 父级与斜纹轨的尺寸变化，然后同步布局。 */
+const observeLayout = () => {
+	const root = indicatorRoot.value;
+	const layout = root?.closest(LAYOUT_SELECTOR);
+	[
+		viewport.value,
+		root,
+		root?.parentElement,
+		layout,
+		layout?.querySelector(RAIL_START_SELECTOR),
+		layout?.querySelector(RAIL_END_SELECTOR)
+	].forEach(scrollHost.observeResize);
 	updateLayout();
 };
 
@@ -428,7 +342,6 @@ const getBlockRatio = (element: HTMLElement, article: HTMLElement) => {
 
 /** 从最新渲染的 Markdown DOM 重建小地图刻度。 */
 const refreshMarkers = () => {
-	refreshFrame = 0;
 	const target = props.target;
 	if (!target) {
 		markers.value = [];
@@ -436,7 +349,6 @@ const refreshMarkers = () => {
 	}
 	const headings = collectMarkdownHeadings(target);
 	markers.value = headings.map((heading, index) => ({
-		content: getPreviewContent(heading.element, headings[index + 1]?.element),
 		element: heading.element,
 		id: heading.id || `${index}`,
 		isHeading: true,
@@ -447,64 +359,20 @@ const refreshMarkers = () => {
 	updateWindow();
 };
 
-/** 合并 MutationObserver 的密集通知，避免 Playground 挂载时重复扫描。 */
-const scheduleRefresh = () => {
-	if (!refreshFrame) refreshFrame = requestAnimationFrame(refreshMarkers);
-};
-
-/** 将连续滚动事件合并到下一帧：更新可视窗口，并按父级底部收缩高度。 */
-const handleScroll = () => {
-	if (!windowFrame) {
-		windowFrame = requestAnimationFrame(() => {
-			updateCappedHeight();
-			updateWindow();
-		});
+const scrollHost = useDocsScrollHost(() => props.target, {
+	// Playground 内部变化已被过滤，其余内容变化按帧合并后重扫刻度。
+	onMutate: refreshMarkers,
+	onResize: updateLayout,
+	// 滚动时更新可视窗口，并按父级底部收缩高度。
+	onScroll: () => {
+		updateCappedHeight();
+		updateWindow();
+	},
+	onTarget: () => {
+		refreshMarkers();
+		observeLayout();
 	}
-};
-
-/** 解除旧文档的观察和滚动监听。 */
-const cleanupTarget = () => {
-	observer?.disconnect();
-	observer = undefined;
-	hostResizeObserver?.disconnect();
-	hostResizeObserver = undefined;
-	window.removeEventListener('resize', updateLayout);
-	if (usesParentScroller) parentScroller?.off?.(handleScroll);
-	else if (scrollHost) scrollHost.removeEventListener('scroll', handleScroll);
-	usesParentScroller = false;
-	scrollHost = undefined;
-};
-
-/** 为当前 Markdown DOM 建立内容观察与滚动同步。 */
-const setupTarget = async () => {
-	const generation = ++targetGeneration;
-	cleanupTarget();
-	await nextTick();
-	// target 切换或组件卸载后，旧 nextTick 任务不得重新注册 observer 和滚动监听。
-	if (generation !== targetGeneration) return;
-	if (!props.target) {
-		markers.value = [];
-		return;
-	}
-	// Scroller 的滚动事件不一定来自原生 DOM，必须优先使用其注入的订阅接口。
-	usesParentScroller = Boolean(parentScroller?.on);
-	if (usesParentScroller) {
-		parentScroller?.on?.(handleScroll);
-		scrollHost = parentScroller?.wrapper || window;
-	} else {
-		scrollHost = getScrollHost();
-		scrollHost.addEventListener('scroll', handleScroll, { passive: true });
-	}
-	window.addEventListener('resize', updateLayout, { passive: true });
-	observer = new MutationObserver(scheduleRefresh);
-	observer.observe(props.target, {
-		childList: true,
-		characterData: true,
-		subtree: true
-	});
-	refreshMarkers();
-	observeHostSize();
-};
+});
 
 /**
  * 把轨道上的指针位置映射到最近的刻度，只用于悬停预览。
@@ -553,21 +421,10 @@ const updatePreviewPosition = (clientY: number) => {
 /**
  * 按轨道比例滚动正文，不改 hash。
  * @param ratio 轨道 0–1 比例。
- * @param behavior 滚动行为。
  */
-const scrollToRatio = (ratio: number, behavior: IndicatorScrollBehavior) => {
-	const metrics = getScrollMetrics();
-	const maxScroll = Math.max(0, metrics.scrollHeight - metrics.clientHeight);
-	const nextTop = ratio * maxScroll;
-	if (usesParentScroller && parentScroller?.setScrollTop) {
-		parentScroller.setScrollTop(nextTop);
-		return;
-	}
-	if (scrollHost instanceof HTMLElement) {
-		scrollHost.scrollTo({ behavior, top: nextTop });
-		return;
-	}
-	window.scrollTo({ behavior, top: nextTop });
+const scrollToRatio = (ratio: number) => {
+	const metrics = scrollHost.getMetrics();
+	scrollHost.scrollTo(ratio * Math.max(0, metrics.scrollHeight - metrics.clientHeight));
 };
 
 /**
@@ -578,7 +435,7 @@ const handlePointerMove = (event: PointerEvent) => {
 	const ratio = getPointerRatio(event);
 	hoverIndex.value = getIndexByRatio(ratio);
 	updatePreviewPosition(event.clientY);
-	if (dragging.value) scrollToRatio(ratio, 'auto');
+	if (dragging.value) scrollToRatio(ratio);
 };
 
 /**
@@ -590,7 +447,7 @@ const handlePointerDown = (event: PointerEvent) => {
 	const ratio = getPointerRatio(event);
 	hoverIndex.value = getIndexByRatio(ratio);
 	updatePreviewPosition(event.clientY);
-	scrollToRatio(ratio, 'auto');
+	scrollToRatio(ratio);
 	dragging.value = props.options.draggable !== false;
 	if (dragging.value) {
 		captureTarget = event.currentTarget as HTMLElement;
@@ -636,21 +493,10 @@ const getMarkerStyle = (index: number) => {
 	};
 };
 
-watch([() => props.target, localeName], setupTarget, { immediate: true, flush: 'post' });
 watch(indicatorRoot, (root) => {
-	if (root) observeHostSize();
+	if (root) observeLayout();
 }, { flush: 'post' });
-watch([() => props.options.height, () => props.options.position, viewport], () => {
-	if (viewport.value && hostResizeObserver) hostResizeObserver.observe(viewport.value);
-	updateLayout();
-});
-
-onBeforeUnmount(() => {
-	targetGeneration++;
-	cleanupTarget();
-	if (refreshFrame) cancelAnimationFrame(refreshFrame);
-	if (windowFrame) cancelAnimationFrame(windowFrame);
-});
+watch([() => props.options.height, () => props.options.position, viewport], observeLayout);
 </script>
 
 <style lang="scss">
