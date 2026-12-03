@@ -575,6 +575,19 @@ describe('ResourceGateway', () => {
 		expect(repaired.content).toContain('Guide');
 	});
 
+	it('omits validators for cross-origin resources so the CORS preflight does not block them', async () => {
+		const request = vi.fn()
+			.mockResolvedValueOnce({ status: 200, body: 'v1', etag: 'cdn-etag', lastModified: 'yesterday' })
+			.mockResolvedValueOnce({ status: 200, body: 'v1' });
+		const gateway = new ResourceGateway({ cache: new MemoryCache(), request });
+		const remote = identity('./remote.md');
+		const url = 'https://cdn.jsdelivr.net/npm/pkg/remote.md';
+		await gateway.load(remote, { url });
+		const revalidated = await gateway.revalidate(remote, { url });
+		expect(request.mock.calls[1][1]).toEqual({});
+		expect(revalidated.content).toBe('v1');
+	});
+
 	it('prefetches, polls and releases subscription sets', async () => {
 		vi.useFakeTimers();
 		const request = vi.fn(async url => ({ status: 200, body: url }));
@@ -781,6 +794,15 @@ describe('ResourceGateway', () => {
 				value: expect.objectContaining({ content: 'v2' })
 			});
 			expect(http).toHaveBeenCalledTimes(2);
+		});
+
+		it('lets the browser revalidate requests that carry no validators', async () => {
+			http.mockReturnValueOnce(okLeaf('a'));
+			http.mockReturnValueOnce(okLeaf('b'));
+			await requestText('https://docs.example.com/plain.md', {});
+			await requestText('https://docs.example.com/validated.md', { 'If-None-Match': 'a' });
+			expect(http.mock.calls[0][1]).toMatchObject({ cache: 'no-cache' });
+			expect(http.mock.calls[1][1]).toMatchObject({ cache: 'default' });
 		});
 
 		it('reuses 304 only for callers with the same validators', async () => {

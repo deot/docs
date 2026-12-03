@@ -33,6 +33,16 @@ import { ResourceRequestError } from './types';
 /** accessedAt 只用于诊断页排序，一分钟内重复命中不再回写。 */
 const ACCESS_WRITE_INTERVAL = 60_000;
 
+const isSameOrigin = (url: string) => {
+	const base = globalThis.location?.href;
+	if (!base) return true;
+	try {
+		return new URL(url, base).origin === new URL(base).origin;
+	} catch {
+		return true;
+	}
+};
+
 interface PendingRequest {
 	promise: Promise<ResourceContentRecord>;
 	controller: AbortController;
@@ -758,8 +768,12 @@ export class ResourceGateway {
 		);
 		const url = resolveCdnURL(sourceUrl);
 		const headers: Record<string, string> = {};
-		if (current?.etag) headers['If-None-Match'] = current.etag;
-		if (current?.lastModified) headers['If-Modified-Since'] = current.lastModified;
+		// 条件请求头不在 CORS 安全列表里，跨域会触发预检，jsDelivr 等 CDN 不放行，请求在发出前即失败。
+		// 跨域时不带校验头，由 transport 以 no-cache 交给浏览器用自己的 HTTP 缓存校验；内容变化仍靠 hash 判断。
+		if (isSameOrigin(url)) {
+			if (current?.etag) headers['If-None-Match'] = current.etag;
+			if (current?.lastModified) headers['If-Modified-Since'] = current.lastModified;
+		}
 
 		const requestOptions = { reuse: options.reuse === true };
 		let response = await withAbort(

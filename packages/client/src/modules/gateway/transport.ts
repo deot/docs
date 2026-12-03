@@ -163,6 +163,9 @@ const consumeTransport = async (entry: SharedTransport, signal?: AbortSignal) =>
 	}
 };
 
+const hasValidators = (headers: Record<string, string>) => Object.keys(headers)
+	.some(name => /^if-(?:none-match|modified-since)$/iu.test(name));
+
 const createTransport = (
 	url: string,
 	key: string,
@@ -179,6 +182,9 @@ const createTransport = (
 			Accept: 'text/plain',
 			...headers
 		},
+		// Gateway 自己就是缓存层，每次请求都要拿到服务器的最新结论。手动带校验头时浏览器本就绕过 HTTP 缓存；
+		// 没带（首次加载或跨域）时用 no-cache，让浏览器以自己的校验头重新验证，而不是直接返回未过期的旧副本。
+		cache: hasValidators(headers) ? 'default' : 'no-cache',
 		responseType: 'text',
 		shared: requestResource
 	});
