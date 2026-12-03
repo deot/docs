@@ -2,7 +2,9 @@ import { computed, createApp, watch } from 'vue';
 import type { RouteLocationNormalized } from 'vue-router';
 import { provideLocale, resolveLocale } from '@deot/docs-locale';
 import '../../../node_modules/@deot/style/dist/index.normalize-only.css';
-import '../../../node_modules/@deot/vc-components/dist/index.style.css';
+// 全量接入 vc：full 入口引用全部桌面端与移动端组件，组件样式随 JS 引入，
+// 因而排在下面 Docs 各包样式之前，Docs 的同权重覆盖保持生效。不要再手动引入完整 style.css。
+import { createVcPlugin } from '@deot/vc/full';
 import '../../../node_modules/@deot/docs-renderer/dist/index.style.css';
 import '../../../node_modules/@deot/docs-markdown/dist/index.style.css';
 import '../../../node_modules/@deot/docs-playground/dist/index.style.css';
@@ -90,6 +92,8 @@ export const bootstrap = async (config?: DocsConfig) => {
 		void Settings.language.persist(config, to.params.lang);
 	});
 	const app = createApp(App);
+	// 全局组件统一加 Vc 前缀，避免 Table、Image、Text 等裸名与渲染器/Markdown 的动态组件冲突。
+	app.use(createVcPlugin(undefined, name => `Vc${name}`));
 	app.use(router);
 	provideRendererModules(app, config);
 	const locale = computed(() => resolveLocale(
