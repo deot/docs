@@ -1,5 +1,5 @@
 import { getActivePreview } from './activity';
-import { formatPlaygroundErrorArgument, formatPlaygroundRuntimeError } from './format-error';
+import { formatPlaygroundErrorArgument, formatPlaygroundRuntimeError, isResizeObserverNotice } from './format-error';
 import { PLAYGROUND_SOURCE_URL_PREFIX } from './linker';
 
 /**
@@ -49,6 +49,8 @@ const install = () => {
 		if (text) dispatch(stackOf(event.reason), `Unhandled rejection: ${text}`);
 	};
 	const handleError = (event: ErrorEvent) => {
+		// 与 iframe 沙箱一致：ResizeObserver 循环提示没有 error 对象和来源，会被误归到最近操作的预览。
+		if (event.error == null && isResizeObserverNotice(event.message)) return;
 		const text = formatPlaygroundRuntimeError(event.error ?? event.message);
 		const stack = `${stackOf(event.error)}\n${event.filename || ''}`;
 		if (text) dispatch(stack, text);

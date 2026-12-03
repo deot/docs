@@ -46,6 +46,11 @@ describe('local error bus', () => {
 
 			window.dispatchEvent(new ErrorEvent('error', { message: 'thrown', error: new Error('thrown') }));
 			expect(one).toHaveBeenLastCalledWith('thrown');
+
+			const calls = one.mock.calls.length;
+			window.dispatchEvent(new ErrorEvent('error', { message: 'ResizeObserver loop completed with undelivered notifications.' }));
+			window.dispatchEvent(new ErrorEvent('error', { message: 'ResizeObserver loop limit exceeded' }));
+			expect(one).toHaveBeenCalledTimes(calls);
 		} finally {
 			stopOne();
 			expect(console.error).not.toBe(silent);
