@@ -1,12 +1,17 @@
-import hljs from 'highlight.js';
+import { computed } from 'vue';
+import { setHighlightLanguageLoader } from '@deot/docs-theme';
 import {
 	highlightCode,
 	highlightCodeByLanguage,
-	registerVueHighlight,
+	highlightVersion,
 	resolveHighlightLanguage
 } from '../src/highlight';
 
 describe('playground highlight', () => {
+	afterEach(() => {
+		setHighlightLanguageLoader();
+	});
+
 	it.each([
 		['App.vue', 'vue'],
 		['main.js', 'javascript'],
@@ -21,15 +26,6 @@ describe('playground highlight', () => {
 		['README.txt', 'plaintext']
 	])('maps %s to %s', (filename, language) => {
 		expect(resolveHighlightLanguage(filename)).toBe(language);
-	});
-
-	it('registers Vue on independent highlight instances', () => {
-		const instance = hljs.newInstance();
-		expect(instance.getLanguage('vue')).toBeUndefined();
-		registerVueHighlight(instance);
-		expect(instance.getLanguage('vue')).toBeDefined();
-		registerVueHighlight(instance);
-		expect(instance.getLanguage('vue')).toBeDefined();
 	});
 
 	it('highlights and safely escapes source code', () => {
@@ -47,12 +43,13 @@ describe('playground highlight', () => {
 		expect(result).toContain('hljs-keyword');
 	});
 
-	it('falls back to escaped text when highlighting fails', () => {
-		const spy = vi.spyOn(hljs, 'highlight').mockImplementationOnce(() => {
-			throw new Error('highlight failed');
-		});
-		expect(highlightCode('<script>"unsafe"</script>', 'main.js'))
-			.toBe('&lt;script&gt;&quot;unsafe&quot;&lt;/script&gt;');
-		spy.mockRestore();
+	it('re-runs computed highlighting after a lazy language finishes loading', async () => {
+		setHighlightLanguageLoader(async () => ({ default: () => ({ name: 'Lua', keywords: 'local', contains: [] }) }));
+		const version = highlightVersion.value;
+		const html = computed(() => highlightCodeByLanguage('local x = "<y>"', 'lua'));
+		expect(html.value).toBe('local x = &quot;&lt;y&gt;&quot;');
+		await new Promise(resolve => setTimeout(resolve, 0));
+		expect(highlightVersion.value).toBe(version + 1);
+		expect(html.value).toContain('hljs-keyword');
 	});
 });

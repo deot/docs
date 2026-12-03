@@ -1,5 +1,7 @@
 import './variables.scss';
 
+export * from './highlight';
+
 export const DOCS_THEMES = ['light', 'dark'] as const;
 
 export type DocsTheme = typeof DOCS_THEMES[number];

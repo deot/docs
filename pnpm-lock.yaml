@@ -250,9 +250,6 @@ importers:
       es-module-lexer:
         specifier: ^3.0.3
         version: 3.0.3
-      highlight.js:
-        specifier: ^11.12.0
-        version: 11.12.0
       sass:
         specifier: ^1.105.1
         version: 1.105.1
@@ -281,9 +278,6 @@ importers:
       '@deot/helper':
         specifier: ^1.1.24
         version: 1.1.24
-      highlight.js:
-        specifier: ^11.12.0
-        version: 11.12.0
       markdown-it:
         specifier: ^15.0.2
         version: 15.0.2
@@ -298,7 +292,11 @@ importers:
         specifier: ^3.5.43
         version: 3.5.43(typescript@6.0.3)
 
-  packages/theme: {}
+  packages/theme:
+    dependencies:
+      highlight.js:
+        specifier: ^11.12.0
+        version: 11.12.0
 
 packages:
 
@@ -6324,7 +6322,7 @@ snapshots:
     dependencies:
       ajv: 8.20.0
       ajv-draft-04: 1.0.0(ajv@8.20.0)
-      ajv-formats: 3.0.1
+      ajv-formats: 3.0.1(ajv@8.20.0)
       fs-extra: 11.3.6
       import-lazy: 4.0.0
       jju: 1.4.0
@@ -6931,8 +6929,8 @@ snapshots:
     optionalDependencies:
       ajv: 8.20.0
 
-  ajv-formats@3.0.1:
-    dependencies:
+  ajv-formats@3.0.1(ajv@8.20.0):
+    optionalDependencies:
       ajv: 8.20.0
 
   ajv@6.15.0:
