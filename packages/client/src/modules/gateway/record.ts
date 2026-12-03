@@ -175,9 +175,30 @@ export const normalizeResourceRecord = (legacy: ResourceRecordInput): ResourceRe
 	return normalized;
 };
 
-export const recordsEqual = (left: unknown, right: unknown) => (
-	JSON.stringify(left) === JSON.stringify(right)
+const isRecordObject = (value: unknown): value is Record<string, unknown> => (
+	!!value && typeof value === 'object' && !Array.isArray(value)
 );
+
+/**
+ * 比较两条记录是否等价。逐字段比较，字符串（含整篇 content）直接按值比较，
+ * 只序列化嵌套字段，避免每次诊断都把全部正文拼成 JSON。
+ * @param left 原始记录。
+ * @param right 规范化后的记录。
+ * @returns 内容等价时为 true。
+ */
+export const recordsEqual = (left: unknown, right: unknown) => {
+	if (left === right) return true;
+	if (!isRecordObject(left) || !isRecordObject(right)) return JSON.stringify(left) === JSON.stringify(right);
+	const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+	for (const key of keys) {
+		const a = left[key];
+		const b = right[key];
+		if (a === b) continue;
+		if (typeof a !== 'object' || typeof b !== 'object') return false;
+		if (JSON.stringify(a) !== JSON.stringify(b)) return false;
+	}
+	return true;
+};
 
 export const updateHistoryStatus = (
 	history: ResourceStatusHistory[],

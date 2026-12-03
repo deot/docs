@@ -155,6 +155,7 @@ import { Search } from '../../modules/search';
 import type { SearchHistoryRecord, SearchResult } from '../../modules/search';
 
 const SEARCH_DELAY = 80;
+const INDEX_REFRESH_DELAY = 800;
 const props = defineProps<{
 	lang: string;
 	locale: Language;
@@ -230,6 +231,19 @@ const scheduleSearch = () => {
 	clearTimer();
 	timer = setTimeout(() => void runSearch(), SEARCH_DELAY);
 };
+// 空关键词时下载完成只影响已索引数量：合并成一次低频刷新，不重载历史、不重跑查询。
+const scheduleIndexRefresh = () => {
+	clearTimer();
+	timer = setTimeout(async () => {
+		const current = requestGeneration;
+		try {
+			const count = await Search.prepare(props.lang);
+			if (current === requestGeneration && active) preparedCount.value = count;
+		} catch {
+			// 刷新失败不影响当前展示，下次查询会重新准备索引。
+		}
+	}, INDEX_REFRESH_DELAY);
+};
 const initialize = async () => {
 	keyword.value = '';
 	results.value = [];
@@ -248,7 +262,8 @@ const initialize = async () => {
 			|| record.identity.lang !== props.lang
 			|| record.identity.type !== 'markdown'
 			|| record.requestStatus !== 'success') return;
-		scheduleSearch();
+		if (keyword.value.trim()) scheduleSearch();
+		else scheduleIndexRefresh();
 	});
 	await nextTick();
 	input.value?.focus();

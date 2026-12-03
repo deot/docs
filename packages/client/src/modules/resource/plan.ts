@@ -1,7 +1,7 @@
 import { createRouterMatcher } from 'vue-router';
 import { resolveLocale } from '@deot/docs-locale';
 import { prepareRendererDocument } from '@deot/docs-renderer';
-import type { RouteLocationNormalizedGeneric, RouteRecordRaw } from 'vue-router';
+import type { RouteLocationNormalizedGeneric, RouteRecordRaw, RouterMatcher } from 'vue-router';
 import type { ResourceGateway } from '../gateway';
 import {
 	classifyResourceSource,
@@ -288,13 +288,9 @@ export class ResourcePlanner {
 	 * 可选参数或自定义正则，自行拆分路径会与真正导航时的匹配结果产生偏差。
 	 */
 	private matchesRoutePattern(pattern: string, pathname: string) {
-		const normalized = pattern.startsWith('/') ? pattern : `/${pattern}`;
-		let matcher;
+		const matcher = this.getRouteMatcher(pattern);
+		if (!matcher) return false;
 		try {
-			matcher = createRouterMatcher([{
-				path: normalized,
-				component: {}
-			} as RouteRecordRaw], {});
 			const matched = matcher.resolve(
 				{ path: pathname },
 				{
@@ -309,6 +305,26 @@ export class ResourcePlanner {
 		} catch {
 			return false;
 		}
+	}
+
+	// 同一路由模式会与每个 sidebar 值匹配，matcher 按模式缓存，只编译一次。
+	private routeMatchers = new Map<string, RouterMatcher | null>();
+
+	private getRouteMatcher(pattern: string) {
+		const normalized = pattern.startsWith('/') ? pattern : `/${pattern}`;
+		if (!this.routeMatchers.has(normalized)) {
+			let matcher: RouterMatcher | null = null;
+			try {
+				matcher = createRouterMatcher([{
+					path: normalized,
+					component: {}
+				} as RouteRecordRaw], {});
+			} catch {
+				// 非法模式视为不匹配。
+			}
+			this.routeMatchers.set(normalized, matcher);
+		}
+		return this.routeMatchers.get(normalized)!;
 	}
 
 	private getConfiguredSidebarSources(config: DocsConfig) {
@@ -667,6 +683,27 @@ export class ResourcePlanner {
 	 * @param records Gateway 已知资源，用于读取 sidebar 的动态路由值。
 	 * @returns 按语言和配置顺序去重后的 Markdown/Page 路由资源。
 	 */
+	/*
+	 * 只需要路由槽位里声明的 sidebar 资源键：纯同步遍历配置即可，
+	 * 不必为了它跑一遍需要等待 resolve.markdown 的完整收集。
+	 */
+	private collectSlotSidebarKeys(config: DocsConfig) {
+		const collector = this.createCollector(config);
+		for (const lang of this.getLanguages(config)) {
+			for (const [pathname, routeConfig] of Object.entries(config.routes)) {
+				if (!routeConfig || pathname === '*' || typeof routeConfig !== 'object') continue;
+				SLOT_NAMES.forEach((name) => {
+					collector.add(lang, name === 'sidebar' && routeConfig[name] === 'default'
+						? './sidebar.json'
+						: routeConfig[name]);
+				});
+			}
+		}
+		return new Set([...collector.identities.values()]
+			.filter(identity => identity.type === 'sidebar')
+			.map(resourceIdentityKey));
+	}
+
 	async collectRouteResources(
 		config: DocsConfig,
 		records: ReadonlyArray<Pick<ResourceRecord, 'identity'> & { content?: string }>
@@ -689,11 +726,7 @@ export class ResourcePlanner {
 			});
 		};
 
-		const configured = this.createCollector(config);
-		await this.collectConfiguredResources(config, configured);
-		const sidebarKeys = new Set([...configured.identities.values()]
-			.filter(identity => identity.type === 'sidebar')
-			.map(resourceIdentityKey));
+		const sidebarKeys = this.collectSlotSidebarKeys(config);
 
 		for (const lang of this.getLanguages(config)) {
 			await add(lang, '/');

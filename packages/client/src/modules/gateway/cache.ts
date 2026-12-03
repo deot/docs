@@ -41,9 +41,11 @@ export class IndexedDBResourceCache implements ResourceCache {
 	}
 
 	async list() {
-		const rows = await this.store.search();
-		const records = await Promise.all(rows.map(row => this.store.get(String(row.__id))));
-		return records.filter(isResourceRecord);
+		// 游标已读出整行，直接按 get 的同一规则解析，不再逐条回查（N+1）。
+		const rows = await this.store.search() as Array<{ data?: unknown }>;
+		return rows
+			.map(row => (row.data ? this.store.options.get?.(row.data) : null))
+			.filter(isResourceRecord);
 	}
 
 	async clear() {

@@ -30,6 +30,9 @@ import type {
 } from './types';
 import { ResourceRequestError } from './types';
 
+/** accessedAt 只用于诊断页排序，一分钟内重复命中不再回写。 */
+const ACCESS_WRITE_INTERVAL = 60_000;
+
 interface PendingRequest {
 	promise: Promise<ResourceContentRecord>;
 	controller: AbortController;
@@ -305,11 +308,11 @@ export class ResourceGateway {
 		const token = this.getMutationToken(key);
 		const cached = await this.readRecord(key, token);
 		if (cached && hasContent(cached)) {
-			const accessed = await this.writeRecord(
-				{ ...cached, accessedAt: Date.now() },
-				false,
-				token
-			);
+			// 命中缓存只为刷新 accessedAt 就整条回写 IndexedDB 代价过高，按分钟粒度节流。
+			const now = Date.now();
+			const accessed = now - cached.accessedAt < ACCESS_WRITE_INTERVAL
+				? cached
+				: await this.writeRecord({ ...cached, accessedAt: now }, false, token);
 			if (options.refresh !== false) {
 				void this.revalidateSilently(identity, options, prefetch, false);
 			}
