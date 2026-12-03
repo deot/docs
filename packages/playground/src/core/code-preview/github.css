@@ -7,10 +7,24 @@ code.hljs {
 	padding: 3px 5px;
 }
 
-/* GitHub light theme from highlight.js. */
+/*
+ * GitHub light / dark themes from highlight.js (`github.css` / `github-dark.css`).
+ * Every colour is a single `light-dark(<light>, <dark>)` declaration, so no class can
+ * be left without a dark value. The active palette follows the inherited `color-scheme`
+ * (set per mode by `@deot/docs-theme` for `data-doc-theme` / `data-vc-theme`).
+ */
 .hljs {
-	color: #24292e;
-	background: #fff;
+	color: light-dark(#24292e, #c9d1d9);
+	background: light-dark(#fff, #0d1117);
+}
+
+/* `@deot/vc` 只写 `data-vc-theme` 不设 `color-scheme`，独立宿主中由这里兜底。 */
+[data-vc-theme='light'] .hljs {
+	color-scheme: light;
+}
+
+[data-vc-theme='dark'] .hljs {
+	color-scheme: dark;
 }
 
 .hljs-doctag,
@@ -20,14 +34,14 @@ code.hljs {
 .hljs-template-variable,
 .hljs-type,
 .hljs-variable.language_ {
-	color: #d73a49;
+	color: light-dark(#d73a49, #ff7b72);
 }
 
 .hljs-title,
 .hljs-title.class_,
 .hljs-title.class_.inherited__,
 .hljs-title.function_ {
-	color: #6f42c1;
+	color: light-dark(#6f42c1, #d2a8ff);
 }
 
 .hljs-attr,
@@ -40,128 +54,62 @@ code.hljs {
 .hljs-selector-class,
 .hljs-selector-id,
 .hljs-variable {
-	color: #005cc5;
+	color: light-dark(#005cc5, #79c0ff);
 }
 
 .hljs-meta .hljs-string,
 .hljs-regexp,
 .hljs-string {
-	color: #032f62;
+	color: light-dark(#032f62, #a5d6ff);
 }
 
 .hljs-built_in,
 .hljs-symbol {
-	color: #e36209;
+	color: light-dark(#e36209, #ffa657);
 }
 
 .hljs-code,
 .hljs-comment,
 .hljs-formula {
-	color: #6a737d;
+	color: light-dark(#6a737d, #8b949e);
 }
 
 .hljs-name,
 .hljs-quote,
 .hljs-selector-pseudo,
 .hljs-selector-tag {
-	color: #22863a;
+	color: light-dark(#22863a, #7ee787);
 }
 
 .hljs-subst {
-	color: #24292e;
+	color: light-dark(#24292e, #c9d1d9);
 }
 
 .hljs-section {
 	font-weight: bold;
-	color: #005cc5;
+	color: light-dark(#005cc5, #1f6feb);
 }
 
 .hljs-bullet {
-	color: #735c0f;
+	color: light-dark(#735c0f, #f2cc60);
 }
 
 .hljs-emphasis {
 	font-style: italic;
-	color: #24292e;
+	color: light-dark(#24292e, #c9d1d9);
 }
 
 .hljs-strong {
 	font-weight: bold;
-	color: #24292e;
+	color: light-dark(#24292e, #c9d1d9);
 }
 
 .hljs-addition {
-	color: #22863a;
-	background-color: #f0fff4;
+	color: light-dark(#22863a, #aff5b4);
+	background-color: light-dark(#f0fff4, #033a16);
 }
 
 .hljs-deletion {
-	color: #b31d28;
-	background-color: #ffeef0;
-}
-
-@media screen {
-	[data-doc-theme='dark'] .hljs,
-	[data-vc-theme='dark'] .hljs {
-		color: #c9d1d9;
-		background: #0d1117;
-	}
-
-	[data-doc-theme='dark'] .hljs-doctag,
-	[data-doc-theme='dark'] .hljs-keyword,
-	[data-doc-theme='dark'] .hljs-meta .hljs-keyword,
-	[data-doc-theme='dark'] .hljs-template-tag,
-	[data-doc-theme='dark'] .hljs-template-variable,
-	[data-doc-theme='dark'] .hljs-type,
-	[data-doc-theme='dark'] .hljs-variable.language_,
-	[data-vc-theme='dark'] .hljs-doctag,
-	[data-vc-theme='dark'] .hljs-keyword,
-	[data-vc-theme='dark'] .hljs-meta .hljs-keyword,
-	[data-vc-theme='dark'] .hljs-template-tag,
-	[data-vc-theme='dark'] .hljs-template-variable,
-	[data-vc-theme='dark'] .hljs-type,
-	[data-vc-theme='dark'] .hljs-variable.language_ {
-		color: #ff7b72;
-	}
-
-	[data-doc-theme='dark'] .hljs-title,
-	[data-doc-theme='dark'] .hljs-title.class_,
-	[data-doc-theme='dark'] .hljs-title.function_,
-	[data-vc-theme='dark'] .hljs-title,
-	[data-vc-theme='dark'] .hljs-title.class_,
-	[data-vc-theme='dark'] .hljs-title.function_ {
-		color: #d2a8ff;
-	}
-
-	[data-doc-theme='dark'] .hljs-attr,
-	[data-doc-theme='dark'] .hljs-literal,
-	[data-doc-theme='dark'] .hljs-number,
-	[data-doc-theme='dark'] .hljs-variable,
-	[data-vc-theme='dark'] .hljs-attr,
-	[data-vc-theme='dark'] .hljs-literal,
-	[data-vc-theme='dark'] .hljs-number,
-	[data-vc-theme='dark'] .hljs-variable {
-		color: #79c0ff;
-	}
-
-	[data-doc-theme='dark'] .hljs-regexp,
-	[data-doc-theme='dark'] .hljs-string,
-	[data-vc-theme='dark'] .hljs-regexp,
-	[data-vc-theme='dark'] .hljs-string {
-		color: #a5d6ff;
-	}
-
-	[data-doc-theme='dark'] .hljs-comment,
-	[data-doc-theme='dark'] .hljs-code,
-	[data-vc-theme='dark'] .hljs-comment,
-	[data-vc-theme='dark'] .hljs-code {
-		color: #8b949e;
-	}
-
-	[data-doc-theme='dark'] .hljs-name,
-	[data-doc-theme='dark'] .hljs-selector-tag,
-	[data-vc-theme='dark'] .hljs-name,
-	[data-vc-theme='dark'] .hljs-selector-tag {
-		color: #7ee787;
-	}
+	color: light-dark(#b31d28, #ffdcd7);
+	background-color: light-dark(#ffeef0, #67060c);
 }
