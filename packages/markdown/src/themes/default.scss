@@ -363,6 +363,21 @@ $sign: md;
 				list-style-type: none;
 			}
 
+			// GFM 任务列表：复选框取代列表符号，与正文首行对齐。
+			& .contains-task-list[#{$sign}] {
+				padding-left: 0;
+				list-style-type: none;
+			}
+
+			& li.task-list-item[#{$sign}] {
+				padding-left: 0;
+			}
+
+			& .task-list-item-checkbox {
+				margin: 0 0.5em 0 0;
+				vertical-align: middle;
+			}
+
 			& ul ul[#{$sign}],
 			& ul ol[#{$sign}],
 			& ol ol[#{$sign}],

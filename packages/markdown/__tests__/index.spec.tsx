@@ -367,6 +367,25 @@ describe('markdown', () => {
 		expect(search.text).toBe('searchable');
 	});
 
+	it('renders GFM task lists as read-only checkboxes', () => {
+		const html = MarkdownRenderer.render([
+			'- [ ] todo',
+			'- [x] done',
+			'- [X] also done',
+			'- plain',
+			'',
+			'1. [ ] ordered'
+		].join('\n'));
+		const template = document.createElement('template');
+		template.innerHTML = html;
+		const boxes = [...template.content.querySelectorAll<HTMLInputElement>('input.task-list-item-checkbox')];
+		expect(boxes.map(box => [box.checked, box.disabled])).toEqual([[false, true], [true, true], [true, true], [false, true]]);
+		expect(template.content.querySelectorAll('li.task-list-item')).toHaveLength(4);
+		expect(template.content.querySelectorAll('.contains-task-list')).toHaveLength(2);
+		expect(html).not.toContain('[ ]');
+		expect(parseMarkdownSearchSections('# Tasks\n\n- [x] shipped').text).toBe('shipped');
+	});
+
 	it('keeps Unicode heading ids and shares the slug with tabs', () => {
 		const html = MarkdownRenderer.render([
 			'## 概览',

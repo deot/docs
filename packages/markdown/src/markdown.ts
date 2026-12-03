@@ -109,7 +109,7 @@ const GITHUB_ALERTS: Record<string, [name: string, filled: boolean]> = {
 };
 const GITHUB_ALERT_OPEN = 'github_alert_open';
 const GITHUB_ALERT_CLOSE = 'github_alert_close';
-
+const playgroundOpen = `container_${PLAYGROUND}_open`;
 md.core.ruler.after('block', 'github_alert', (state) => {
 	const { tokens } = state;
 	for (let index = 0; index < tokens.length; index++) {
@@ -140,8 +140,31 @@ const renderGithubAlert = (tokens: ReturnType<typeof md.parse>, idx: number) => 
 };
 md.renderer.rules[GITHUB_ALERT_OPEN] = renderGithubAlert;
 md.renderer.rules[GITHUB_ALERT_CLOSE] = renderGithubAlert;
-
-const playgroundOpen = `container_${PLAYGROUND}_open`;
+// GFM 任务列表：`- [ ]` / `- [x]` 渲染为只读复选框，与 GitHub 一致。
+const TASK_ITEM_RE = /^\[([ xX])\][ \t]+/u;
+md.core.ruler.push('task_list', (state) => {
+	const { tokens } = state;
+	for (let index = 0; index < tokens.length; index++) {
+		const item = tokens[index];
+		const inline = tokens[index + 2];
+		if (item.type !== 'list_item_open' || tokens[index + 1]?.type !== 'paragraph_open' || inline?.type !== 'inline') continue;
+		const first = inline.children?.[0];
+		const match = first?.type === 'text' ? TASK_ITEM_RE.exec(first.content) : null;
+		if (!first || !match) continue;
+		first.content = first.content.slice(match[0].length);
+		inline.content = inline.content.replace(TASK_ITEM_RE, '');
+		const checkbox = new state.Token('html_inline', '', 0);
+		checkbox.content = `<input class="task-list-item-checkbox" type="checkbox" disabled${match[1] === ' ' ? '' : ' checked'}> `;
+		inline.children!.unshift(checkbox);
+		item.attrJoin('class', 'task-list-item');
+		for (let parent = index - 1; parent >= 0; parent--) {
+			const list = tokens[parent];
+			if (list.level !== item.level - 1 || !/^(?:bullet|ordered)_list_open$/u.test(list.type)) continue;
+			if (!list.attrGet('class')?.split(' ').includes('contains-task-list')) list.attrJoin('class', 'contains-task-list');
+			break;
+		}
+	}
+});
 const playgroundClose = `container_${PLAYGROUND}_close`;
 const tabsOpen = `container_${TABS}_open`;
 const tabsClose = `container_${TABS}_close`;
