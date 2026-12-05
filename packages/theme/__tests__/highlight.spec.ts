@@ -65,7 +65,11 @@ describe('docs theme highlight', () => {
 		['README.md', 'markdown'],
 		['setup.sh', 'bash'],
 		['fix.patch', 'diff'],
-		['notes.txt', 'plaintext']
+		['notes.txt', 'plaintext'],
+		['site.css', 'css'],
+		['data.json', 'json'],
+		['README.markdown', 'markdown'],
+		['run.zsh', 'bash']
 	])('resolves %s to %s', (filename, language) => {
 		expect(resolveHighlightLanguage(filename)).toBe(language);
 	});
@@ -137,6 +141,18 @@ describe('docs theme highlight', () => {
 		expect(await loadHighlightLanguage(' ')).toBe(false);
 		expect(loader).toHaveBeenCalledTimes(1);
 		expect(getHighlightVersion()).toBe(version);
+	});
+
+	it('accepts loaders that resolve to the language function itself', async () => {
+		const loader = vi.fn(async () => ruby);
+		setHighlightLanguageLoader(loader);
+		expect(await loadHighlightLanguage('Crystal')).toBe(true);
+		expect(loader).toHaveBeenCalledWith('crystal');
+		expect(hljs.getLanguage('crystal')).toBeDefined();
+	});
+
+	it('treats an empty language as plain text', () => {
+		expect(highlightCode('<b>', '')).toBe('&lt;b&gt;');
 	});
 
 	it('splits highlighted code into independently balanced lines', () => {

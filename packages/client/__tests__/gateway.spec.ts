@@ -796,6 +796,18 @@ describe('ResourceGateway', () => {
 			expect(http).toHaveBeenCalledTimes(2);
 		});
 
+		it('waits for a cancelled leaf before starting its replacement', async () => {
+			http.mockReturnValueOnce(Object.assign(new Promise(() => {}), { cancel }));
+			http.mockReturnValueOnce(okLeaf('fresh'));
+			const url = 'https://docs.example.com/replaced.md';
+			const controller = new AbortController();
+			const aborted = requestText(url, {}, controller.signal);
+			controller.abort();
+			await expect(aborted).rejects.toMatchObject({ name: 'AbortError' });
+			await expect(requestText(url, {})).resolves.toMatchObject({ status: 200, body: 'fresh' });
+			expect(http).toHaveBeenCalledTimes(2);
+		});
+
 		it('lets the browser revalidate requests that carry no validators', async () => {
 			http.mockReturnValueOnce(okLeaf('a'));
 			http.mockReturnValueOnce(okLeaf('b'));
