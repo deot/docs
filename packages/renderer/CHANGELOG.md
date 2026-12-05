@@ -1,5 +1,14 @@
 # @deot/docs-renderer ChangeLog
 
+## v1.3.0
+
+_2026-12-05_
+
+### Updates
+
+- perf: dedupe draggable/sortable frames and stop per-frame document serialization ([28c35c6](https://github.com/deot/docs/commit/28c35c6a10bbd55f55550c679964f070fd9feb77))
+- refactor(theme): share one code highlighter across playground and renderer ([da9208f](https://github.com/deot/docs/commit/da9208fff9f8097bc828251d6942c0ad783bfc57))
+
 ## v1.2.14
 
 _2026-11-27_

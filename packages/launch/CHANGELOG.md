@@ -1,5 +1,13 @@
 # @deot/docs-launch ChangeLog
 
+## v1.3.0
+
+_2026-12-05_
+
+### Force Update Package
+
+- `1.2.14` -> `1.3.0`
+
 ## v1.2.14
 
 _2026-11-27_

@@ -1,5 +1,13 @@
 # @deot/docs-theme ChangeLog
 
+## v1.3.0
+
+_2026-12-05_
+
+### Updates
+
+- refactor: share one code highlighter across playground and renderer ([da9208f](https://github.com/deot/docs/commit/da9208fff9f8097bc828251d6942c0ad783bfc57))
+
 ## v1.2.14
 
 _2026-11-27_

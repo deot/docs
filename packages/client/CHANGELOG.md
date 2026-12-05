@@ -1,5 +1,39 @@
 # @deot/docs-client ChangeLog
 
+## v1.3.0
+
+_2026-12-05_
+
+### Bugfixes
+
+- fix: revalidate cross-origin resources without CORS-blocked validators ([691db70](https://github.com/deot/docs/commit/691db70f2fb7e85cf43f99079e347fd07c779f41))
+- fix: resolve only Markdown body links, leaving page header and footer links to the router ([3694d6a](https://github.com/deot/docs/commit/3694d6ababb1e78ceeeabddb96916b760fee9624))
+- fix(playground): ignore ResizeObserver loop notices in the local error bus ([9d70cef](https://github.com/deot/docs/commit/9d70cef17f6b18b8ad430b4dc98d2d9ec33c7c62))
+- fix(playground): serve untransformed scripts from unpkg.com when esm.unpkg is selected ([aa78b6a](https://github.com/deot/docs/commit/aa78b6ac1a928fb3dc43140d0e35445f5c9f2773))
+- fix(playground): write each highlight color once with light-dark() ([d2b9308](https://github.com/deot/docs/commit/d2b9308b5b950f163a014444942bf056d77c6a99))
+
+### Features
+
+- feat: integrate vc fully through @deot/vc/full ([88a673f](https://github.com/deot/docs/commit/88a673f9e0ebac1c49085489f97aec43d1a0062c))
+- feat: open external Markdown links in a new tab ([1d1aeed](https://github.com/deot/docs/commit/1d1aeedf70f9852a332e4b4074ae4b56208975fc))
+- feat(markdown): render GFM task lists as read-only checkboxes ([7afb386](https://github.com/deot/docs/commit/7afb3867171588dbfbba2bc3eb9dba9d72e7143e))
+- feat(markdown): render GitHub alerts as tip and warning callouts ([115131b](https://github.com/deot/docs/commit/115131b62ccc705c8b5f6e433fd99a2a14e14c07))
+- feat(markdown): render code blocks at parse time with titles and line marks ([3817fdc](https://github.com/deot/docs/commit/3817fdc6f1c18b8ed7df9c1f29f8a172f9ba42fd))
+- feat(markdown): unify slugs and improve anchors, images and tables ([4c5c378](https://github.com/deot/docs/commit/4c5c3783110b0c8c9b2a9a9f0a1fa9ea41df1423))
+- feat(playground): load vc legacy build with a pinned CDN range in sandbox ([3b5883a](https://github.com/deot/docs/commit/3b5883a88ed3aa7dfe1d4e8fc538bcc9f5dba9b8))
+
+### Updates
+
+- perf: cut repeated work in resource cache, planner and search ([8690c98](https://github.com/deot/docs/commit/8690c985451cc931dedae2828fceab0a91c2a0c3))
+- perf: fetch each Markdown URL once across locales ([453bbba](https://github.com/deot/docs/commit/453bbba89f45619a55396f9145b2e17df963430f))
+- perf: lazy-load built-in tool pages ([ff7b207](https://github.com/deot/docs/commit/ff7b207fdad819ca219d820e065f7528e739fdac))
+- refactor(markdown): share heading and scroll-host logic with the client outline ([b81b3fb](https://github.com/deot/docs/commit/b81b3fb8a33eb02d05f0a078406a05d9ac7e58f2))
+- refactor(markdown): mount tabs, playgrounds and code blocks from one app ([370ec2a](https://github.com/deot/docs/commit/370ec2a43705658af9ad414369566fcd00951279))
+- refactor(playground): share sandbox iframe tracking, header and stylesheet ref-counting ([f4b3f95](https://github.com/deot/docs/commit/f4b3f95f064f1fbb930211d048bd88609eaf724a))
+- perf(playground): share executed modules and mount previews on demand ([5002902](https://github.com/deot/docs/commit/5002902523a90d728c9623ed1ff516daac55c16a))
+- refactor(theme): share one code highlighter across playground and renderer ([da9208f](https://github.com/deot/docs/commit/da9208fff9f8097bc828251d6942c0ad783bfc57))
+- perf(renderer): dedupe draggable/sortable frames and stop per-frame document serialization ([28c35c6](https://github.com/deot/docs/commit/28c35c6a10bbd55f55550c679964f070fd9feb77))
+
 ## v1.2.14
 
 _2026-11-27_
