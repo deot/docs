@@ -1,5 +1,13 @@
 # @deot/docs-cli ChangeLog
 
+## v1.3.1
+
+_2026-12-22_
+
+### Bugfixes
+
+- fix: adapt to helper 1.2, vc 1.4, and http 1.2.1 ([7ab65c2](https://github.com/deot/docs/commit/7ab65c21445773d9b060d3e6ec36a91bd54a2015))
+
 ## v1.3.0
 
 _2026-12-05_
