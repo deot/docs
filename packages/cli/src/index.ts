@@ -79,7 +79,7 @@ addOptions<DeverOptions & CheckOptions>(
 			.choices(['declared', 'local', 'iframe', 'both'])
 			.default('declared'))
 		.option('--include <pattern>', 'Only check routes or sources matching the pattern (* wildcards)')
-		.option('--timeout <ms>', 'Max time to wait for each example to mount', parsePositive, 30000)
+		.option('--timeout <ms>', 'Max time to wait for each example to mount', parsePositive, 60000)
 		.option('--settle <ms>', 'Time to keep collecting async errors after mount', parsePositive, 500)
 		.addOption(new Option('--reporter <type>', 'Report format').choices(['text', 'json']).default('text'))
 		.option('--url <url>', 'Check a running site instead of starting a dev server')

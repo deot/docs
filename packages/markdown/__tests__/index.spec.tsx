@@ -1568,6 +1568,26 @@ describe('markdown', () => {
 		}
 	});
 
+	it('scrolls a checked playground into the nearest scroller before waiting', async () => {
+		const { scrollCheckedPlaygroundIntoView } = await import('../src/check');
+		const scroller = document.createElement('div');
+		scroller.className = 'vc-scroller';
+		scroller.scrollTop = 40;
+		const item = document.createElement('div');
+		scroller.append(item);
+		document.body.append(scroller);
+		vi.spyOn(item, 'getBoundingClientRect').mockReturnValue({ top: 180 } as DOMRect);
+		vi.spyOn(scroller, 'getBoundingClientRect').mockReturnValue({ top: 20 } as DOMRect);
+		scrollCheckedPlaygroundIntoView(item);
+		expect(scroller.scrollTop).toBe(200);
+		const lone = document.createElement('div');
+		const scrollIntoView = vi.fn();
+		lone.scrollIntoView = scrollIntoView;
+		scrollCheckedPlaygroundIntoView(lone);
+		expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
+		scroller.remove();
+	});
+
 	it('reports a mounted preview as ready and collects its errors by kind', async () => {
 		const { waitForCheckedPreview } = await import('../src/check');
 		const item = document.createElement('div');

@@ -58,26 +58,26 @@ importers:
         specifier: ^1.3.0
         version: link:../theme
       '@deot/helper':
-        specifier: ^1.1.24
-        version: 1.1.24
+        specifier: ^1.2.0
+        version: 1.2.0
       '@deot/helper-cache':
-        specifier: ^1.1.11
-        version: 1.1.11
+        specifier: ^1.2.0
+        version: 1.2.0
       '@deot/helper-dom':
-        specifier: ^1.1.7
-        version: 1.1.7
-      '@deot/helper-fp':
-        specifier: ^1.1.6
-        version: 1.1.6
+        specifier: ^1.2.0
+        version: 1.2.0
+      '@deot/helper-scheduler':
+        specifier: ^1.2.0
+        version: 1.2.0
       '@deot/helper-unicode':
-        specifier: ^1.1.4
-        version: 1.1.4
+        specifier: ^1.2.0
+        version: 1.2.0
       '@deot/http':
-        specifier: ^1.1.10
-        version: 1.1.10(debug@4.4.3(supports-color@10.2.2))
+        specifier: ^1.2.1
+        version: 1.2.1(debug@4.4.3(supports-color@10.2.2))
       '@deot/vc':
-        specifier: ^1.3.0
-        version: 1.3.0(@deot/helper@1.1.24)(echarts@6.1.0)(vue@3.5.43(typescript@6.0.3))
+        specifier: ^1.4.0
+        version: 1.4.0(echarts@6.1.0)(lodash-es@4.18.1)(vue@3.5.43(typescript@6.0.3))
       codemirror:
         specifier: ^6.0.2
         version: 6.0.2
@@ -169,8 +169,8 @@ importers:
         specifier: ^1.3.0
         version: link:../theme
       '@deot/helper-dom':
-        specifier: ^1.1.5
-        version: 1.1.5
+        specifier: ^1.2.0
+        version: 1.2.0
       json5:
         specifier: ^2.2.3
         version: 2.2.3
@@ -188,14 +188,14 @@ importers:
         version: 4.0.0
     devDependencies:
       '@deot/helper':
-        specifier: ^1.1.24
-        version: 1.1.24
+        specifier: ^1.2.0
+        version: 1.2.0
       '@deot/style':
         specifier: ^1.3.0
         version: 1.3.0
       '@deot/vc':
-        specifier: ^1.3.0
-        version: 1.3.0(@deot/helper@1.1.24)(echarts@6.1.0)(vue@3.5.43(typescript@6.0.3))
+        specifier: ^1.4.0
+        version: 1.4.0(echarts@6.1.0)(lodash-es@4.18.1)(vue@3.5.43(typescript@6.0.3))
       echarts:
         specifier: ^6.1.0
         version: 6.1.0
@@ -224,8 +224,8 @@ importers:
         specifier: ^1.3.0
         version: link:../theme
       '@deot/helper':
-        specifier: ^1.1.24
-        version: 1.1.24
+        specifier: ^1.2.0
+        version: 1.2.0
       '@vue/compiler-sfc':
         specifier: ^3.5.43
         version: 3.5.43
@@ -249,8 +249,8 @@ importers:
         specifier: ^1.3.0
         version: 1.3.0
       '@deot/vc':
-        specifier: ^1.3.0
-        version: 1.3.0(@deot/helper@1.1.24)(echarts@6.1.0)(vue@3.5.43(typescript@6.0.3))
+        specifier: ^1.4.0
+        version: 1.4.0(echarts@6.1.0)(lodash-es@4.18.1)(vue@3.5.43(typescript@6.0.3))
       vue:
         specifier: ^3.5.43
         version: 3.5.43(typescript@6.0.3)
@@ -267,21 +267,21 @@ importers:
         specifier: ^1.3.0
         version: link:../theme
       '@deot/helper':
-        specifier: ^1.1.24
-        version: 1.1.24
+        specifier: ^1.2.0
+        version: 1.2.0
       '@deot/helper-cache':
-        specifier: ^1.1.11
-        version: 1.1.11
+        specifier: ^1.2.0
+        version: 1.2.0
       '@deot/helper-resize':
-        specifier: ^1.1.6
-        version: 1.1.6
+        specifier: ^1.2.0
+        version: 1.2.0
       markdown-it:
         specifier: ^15.0.2
         version: 15.0.2
     devDependencies:
       '@deot/vc':
-        specifier: ^1.3.0
-        version: 1.3.0(@deot/helper@1.1.24)(echarts@6.1.0)(vue@3.5.43(typescript@6.0.3))
+        specifier: ^1.4.0
+        version: 1.4.0(echarts@6.1.0)(lodash-es@4.18.1)(vue@3.5.43(typescript@6.0.3))
       fake-indexeddb:
         specifier: ^6.2.5
         version: 6.2.5
@@ -657,122 +657,104 @@ packages:
   '@deot/dev@2.10.0':
     resolution: {integrity: sha512-4oc7GngUTfhu9Z5UW40wVVRLfGDnHwvVny28+Fyww30t7RqCfnfpKEapVGHhG8ScvBUcdWk1TVye6kuLs6g3cA==}
 
-  '@deot/helper-cache@1.1.11':
-    resolution: {integrity: sha512-ATGydSd70b5TCIshO5zXP3gKp14aMSdwDHM0VepzS/WNJgvo7KzoAIkQ9FTCJBVIO0I21wHRth/h4DZbrI7pCA==}
+  '@deot/helper-cache@1.2.0':
+    resolution: {integrity: sha512-quIKwPVDs4WEtLhuRdCQs9gZi86JwQ8BPGN5sgYBVGc99e8FuNkIOAJ0mjmCSpUojfoNJetZCW2yhexYGIBIUQ==}
 
-  '@deot/helper-device@1.1.3':
-    resolution: {integrity: sha512-2HJMprcalhJj+wvXD60HnpxG4QwGS0YYp/41tv0m6/Xd/dat8v7mBqfJtkj8WBv3g+3kSu+f8U8bUfQZ89oB4g==}
+  '@deot/helper-device@1.2.0':
+    resolution: {integrity: sha512-5kMncYA7w5G77cqlORVHZabVl+wE2TyIIB8Op3sOwQGorn+dsIsJQXJ3asfMMOldDEkba1Oa+eUS49rVnzJHbQ==}
 
-  '@deot/helper-dom@1.1.5':
-    resolution: {integrity: sha512-C/Ph4L13cF0Uf0FF4I1lJEehsBe/bJydM90VxleOpByiiF6vz6ZursoNA948oSq4iCuuu5LFm28AmRZSaHEmrw==}
+  '@deot/helper-dom@1.2.0':
+    resolution: {integrity: sha512-kQyKD2518d9vE7kUVBRNPA7cqJXDOVA3ECwlqGuIHFNWOc968ZL7wqw8cTHy6uYIo+0iazGfmxGsvqyA0LAxlA==}
 
-  '@deot/helper-dom@1.1.7':
-    resolution: {integrity: sha512-+2GMN/Ay7VezLbi5q5ml+qyxp2VEToCur7WB8mNP1pvPdu3LQTxsKTwJ76EAOxtYEq5lpikok4pnAaPMTqjO8Q==}
+  '@deot/helper-emitter@1.2.0':
+    resolution: {integrity: sha512-hSa26ejp4kuK1DhP+uTAD0NMhHyRM62ZXeYU4bDIN/rvzciIpvlI5IZjGih5rfszE36TWYD4yc37mfPkme3ylw==}
 
-  '@deot/helper-emitter@1.1.3':
-    resolution: {integrity: sha512-zF0B/aw0vDS8JlWjhZhjngDATKfLBIxmbx9IlZJ+oOUCuJRn75SMaRqOONDIvqrkExBGiMfF6GGvFHlzT6GWRw==}
+  '@deot/helper-fp@1.2.0':
+    resolution: {integrity: sha512-1r8BDVs8ip0vg035rSWBoWsnnZI34ynPKq6fsaFoUB+WxpABP9pzm3c/nZunweJsRDI20UvmU8Ij/+sG9pzMjQ==}
 
-  '@deot/helper-fp@1.1.6':
-    resolution: {integrity: sha512-+y30UR7ztMbSJIzsQ2p9nZH+gqlsHlYthWB4TlP/PlAavovd4j7rAcO92YXVda1XwCphFD7WuwacG4dkh74/yw==}
+  '@deot/helper-is@1.2.0':
+    resolution: {integrity: sha512-SWgBbZ6QQtF/FyuwENbWK12htu/uRDUbVIhUVZMpdK8wjHJWIKDUicl/Ql6NFdz59npGXrPMVT84UTf5BjveJA==}
 
-  '@deot/helper-is@1.1.3':
-    resolution: {integrity: sha512-XcdTjx35OA3/gZ+C+II2PZKC2EgQs7jFjUddfdKM7Zkeb3HcUNScnr8uJTC5usx2hvwqsvl+XIjNKFqBTVAdKA==}
+  '@deot/helper-load@1.2.0':
+    resolution: {integrity: sha512-mODi8IlfnVLI3aaqZ+AesghvJkQSAnO9WpSVr42O5ur8ep2Z4V5iHQafc03hGy2thbf3oAjOq0RKQFXawmXEqA==}
 
-  '@deot/helper-load@1.1.3':
-    resolution: {integrity: sha512-FWDjG5IuiVdNLzJAqLTOBt5wf3GbB12wbPkpR8Ap6x5dnEqjjpwuUSIIAKqaCLdwfACV0ayf+oRZqKrosEXzrg==}
+  '@deot/helper-resize@1.2.0':
+    resolution: {integrity: sha512-YgRtYFlHRFyyRXFs0k3Jsw6UxJmRNEK25EXm5E32owZfuyV6DjneiL7EEcN0wduw6rDqKs9nfy6mLWYpfMPqmg==}
 
-  '@deot/helper-resize@1.1.6':
-    resolution: {integrity: sha512-v5AyTx5wVCt3hZcN9dHCRQseDrBn/8S4Gl97NRoC1u0T8G8pTE0cV0biBpUzcRsN9OqOuxwLZ0fPAOY+3Q7jzg==}
+  '@deot/helper-route@1.2.0':
+    resolution: {integrity: sha512-qX6KvDldIw5b8+9HHG8P65qL7aB82uNVMeLNw8uTquq2gTnpk6fA6Jpc7hC7JsyETVz9D3S+IfwUgdEhdI/YNw==}
 
-  '@deot/helper-route@1.1.10':
-    resolution: {integrity: sha512-aKN90K4ZN/6V8xT97CImWh8GELBY1K8UD43L0uY91dSBphK22dXNcup8RkpVApoZRbjW7FrjU2hqf0eonfNwMQ==}
+  '@deot/helper-scheduler@1.2.0':
+    resolution: {integrity: sha512-+Vkul/y6Q3yNIlJcIsWQ2xnANair9/7nnEJlSeRzDowOdjK4OjTq3ZGzQx/nvFZTttoYnW4rjjjcCQRXpsNtMg==}
 
-  '@deot/helper-scheduler@1.1.9':
-    resolution: {integrity: sha512-OZlmqwqpP73Lm+wRO14E4IMaFs3b0F3c0Kno5bt7qo7HLVWtwNqtl57SNCwOm8s0wujOvnhFtMe616FuhThmwQ==}
+  '@deot/helper-shared@1.2.0':
+    resolution: {integrity: sha512-nozLMW6XcQmCWRIh19gazMjG5/UIZhb/dzGYISS7qI40bbSEO9l/J/78n79rD983EWtWkpf4CKw29QQsI0H1sw==}
 
-  '@deot/helper-shared@1.1.3':
-    resolution: {integrity: sha512-CrNlBA43hTAWBSAetd5HLjVkY3XpRNPV4QUzY+ts+pxkKey7QwsbISpZRQ3nklFjxY3bXrR5F/Sfk4czTVblAg==}
+  '@deot/helper-unicode@1.2.0':
+    resolution: {integrity: sha512-2Sr16twQHAEAkN46GywZ60zD+8ELllmTsfuG+Aao74x66mP750AjrOT2D8fSXFikLVZbWvPpkoEClQBVjsbIHw==}
 
-  '@deot/helper-unicode@1.1.4':
-    resolution: {integrity: sha512-oSdcFC/9Qg9nDf0hVNHMvmJEO3ClfEdT5PbyqNa8ax73R7CHnGwYZ/l9gXASWPDWBzSCKeif5B17pT840NtriQ==}
+  '@deot/helper-utils@1.2.0':
+    resolution: {integrity: sha512-J25/uATp9ZF2aD91VFCOCZGmf/gSTWGxrtWtDqOV3dNWZoTvbNVXj+RYwuYV+ay0j4sIDeK8kwU54WsCJNit6g==}
 
-  '@deot/helper-utils@1.1.9':
-    resolution: {integrity: sha512-KzLByHLrNh4h179Oo1KiC7Cic94TdxcYpUadTpA67PTLraRZ0TCW0Q4otzCt4WiH9CY+3guiMhdasgKkdxJLVg==}
+  '@deot/helper-validator@1.2.0':
+    resolution: {integrity: sha512-LVvllyx1Lv0QDTiwzUnG0soaTrWZ8z5xsIIj7SAhmxPmRiEjwM2Z2NROihGyMnfKQ26id2se1zo8xEJtk35dGg==}
 
-  '@deot/helper-validator@1.1.4':
-    resolution: {integrity: sha512-qpCDqu8NHGPIY4kIlNL1VRj0zwl888Lena8+iutxRGoSmt6BrQ39B1uqtUO2B0WC0+Zfaw7mTZ5oUFcGKxHTsw==}
+  '@deot/helper-wheel@1.2.0':
+    resolution: {integrity: sha512-86AWDlS7XYICYqOWiKtmAfFY2EAYZl6AwXrZeQwXg5PzD9BS6y8T5Dq/SUgoqY84aM/TS4s+uOON6hMWqIqVvQ==}
 
-  '@deot/helper-wheel@1.1.9':
-    resolution: {integrity: sha512-8IOm09Z8OxqhKVCyOgR5mF5KkOEY4sLpp1PT1aCy5qcK+JOkkqEosm6GqFYSm4F0wc2f70wvaMlqEJz2m29iKQ==}
+  '@deot/helper@1.2.0':
+    resolution: {integrity: sha512-wEGmMleSgE/yCNGnYDpHo0W0MjakggBwb7QqYOsYtlHRxOmbS8qABFX/P6mv+76KbCG35XTuvSRkdwsl5pbw1Q==}
 
-  '@deot/helper@1.1.24':
-    resolution: {integrity: sha512-QbWff8PiQ8mcqepeZTydbmyUgZGRc9u4YOQ8ZslKHnZp0GItaxAsLOo1GDZWv1q48zOcy8Sz4YU+iPZ0cJeXEg==}
+  '@deot/http-client@1.2.1':
+    resolution: {integrity: sha512-33EE1AxrEy9H5f4wT0hNUIdvszMihN/+vleabfkbnOmuy3cLFGBoFPV/mX1u4aujjXqc9t4q/NZ9XkC+mhZ9yQ==}
 
-  '@deot/http-client@1.1.10':
-    resolution: {integrity: sha512-B6gI7KK7hNSCTkOCQmPnnoWN92tRn5g2TxZBB4Fe9hBRRKFKed3RhthvQw+e7xsWahIzKK9df41YXdIjXI4kmQ==}
+  '@deot/http-core@1.2.1':
+    resolution: {integrity: sha512-+bLnMI74eEHwUdRA7PsFMyxlmDWai/DVbF38QeqDyv9pSYYFz1q/v/lwgj1hT1SbmPlwlUVmxalCvyN0ySKbTw==}
 
-  '@deot/http-core@1.1.7':
-    resolution: {integrity: sha512-85v4hYpPxZyBenmh9pOh/gbq1oqQ37E3jiJiD9zzLKmLuRbyXD4XxhtvvtVAMN0D0N33T3JM7iBaJlUFPDmnPw==}
+  '@deot/http-hooks@1.2.1':
+    resolution: {integrity: sha512-kcAyfxidTvI7+C7rtShmZ3cxC0XSCz6MXK+kXDTDaTQvcHIYdwMj5/XTWSE8eDr1PriciOF+Bm6n+flgvb3GTw==}
 
-  '@deot/http-hooks@1.1.8':
-    resolution: {integrity: sha512-gixxcU7jx09OxUmj/hgpzts4WL0On/r1LMehMnJtIBLb9tu+PrI6RqQG3PXBeuyDodX4LHotjnLZAL5UjchEtQ==}
+  '@deot/http-server@1.2.1':
+    resolution: {integrity: sha512-qeG6Dt47wmpNeUvGqkbHFVg9LhF5w+Fb5YVE107cK8MJoTse71BKEjlKNkZOdD3SVrLfOJUrM4yOIap1LCK0/Q==}
 
-  '@deot/http-server@1.1.9':
-    resolution: {integrity: sha512-0NEy2YnuT9bn+sM95++ae/mPD9tvItrs9nLUOnIXBjIxvMNi6kJfhDUhykdCsYe2WDitGpHbA2CNUIhei0aoig==}
-
-  '@deot/http@1.1.10':
-    resolution: {integrity: sha512-SYF8a7vaacOJ1YGRgkUZ4pmT3fvUL6xfhf56tuCcu7ah+viwd7CvmC/hKKdJoqZ5yehposT5fL2LvIDFKL/iyQ==}
+  '@deot/http@1.2.1':
+    resolution: {integrity: sha512-o9xdplThrz28I94wlwaieqmie3SQISKMFTOtStZ5n6G3n5SXGaDp/1eYdurDXFwYcaj6seDdTWQesKfB57YMpA==}
 
   '@deot/style@1.3.0':
     resolution: {integrity: sha512-CBRx71iw+DY3C/B0ZZapisuExO/vQnErIDliVeBpkpqZsM00R+WvPqQA5d2S4+5kjuIxTRlLq12z9/ixLUESMg==}
 
-  '@deot/vc-components@1.3.0':
-    resolution: {integrity: sha512-qIvRH9t+oHfePd8DqroCDn8s3kWSmw2zIqNgmRnA6bK1ZKHqt6DXW8s5ut7Lu9ov2Uhj0wtF+b/25y3SrT8HAg==}
+  '@deot/vc-components@1.4.0':
+    resolution: {integrity: sha512-MpHnhEIHW5azdqGbqrqPI2BekRJYKQ1AgAa2B3Pt8Z0dBIQNE/MQb25PXAnP6RdNLqKVUYO//dN7r+es0EVqow==}
     peerDependencies:
-      '@deot/helper': '*'
-      '@zumer/snapdom': '*'
-      echarts: '*'
-      lodash-es: '*'
-      quill: '*'
-      vue: '*'
+      '@zumer/snapdom': '>=3.0.0'
+      echarts: '>=5.0.0'
+      lodash-es: '>=4.0.0'
+      quill: '>=2.0.0'
+      vue: '>=3.5.0'
     peerDependenciesMeta:
-      '@deot/helper':
-        optional: true
       '@zumer/snapdom':
         optional: true
       echarts:
         optional: true
-      lodash-es:
-        optional: true
       quill:
         optional: true
-      vue:
-        optional: true
 
-  '@deot/vc-hooks@1.3.0':
-    resolution: {integrity: sha512-APg1w3T2S6bOBezyeIS/Yj3O+/UyfwaJYu0B/O6TDt4xexYUkshJA5p6rj79yOsAESoe43UHUpr1/cAyxgqrNg==}
+  '@deot/vc-hooks@1.4.0':
+    resolution: {integrity: sha512-5XWosrI6iMypj2KcDV517fMl+Zw6h84xcOWrJo7gNCR1Nw5z42NJCGcbeChtQ4RZp+/OyXDBVtXeYOGLH6TPgA==}
     peerDependencies:
-      '@deot/helper': '*'
-      vue: '*'
-    peerDependenciesMeta:
-      '@deot/helper':
-        optional: true
-      vue:
-        optional: true
+      vue: '>=3.5.0'
 
-  '@deot/vc-locale@1.3.0':
-    resolution: {integrity: sha512-3BlILPylsMsyfmMsYluUvFodqy+pglxGuQ6XYmaY9iNju7gzDZpLfnw5+Wm/NM6Iccag80v+tUo8gdPVNoNdOA==}
+  '@deot/vc-locale@1.4.0':
+    resolution: {integrity: sha512-FFLjnnLm2wRFcvvq/ivVo7uWhswPnsl/nGr2LfvawasxKDQkbyc5WJjZyxtN+pnoHrnCKBAwHqeGk7VxW9YECw==}
 
-  '@deot/vc-shared@1.3.0':
-    resolution: {integrity: sha512-KJXULRt/vZFgyORKY7b3d+Tbzmr8NbBJxKFqsRWwVYn4YVp2gWWBgCaGbLA22DAT0BVZJI2Htu5+YQZ9FdbfzQ==}
+  '@deot/vc-shared@1.4.0':
+    resolution: {integrity: sha512-4qKxIGC2h73XOrJVJuFURGwRI6DX+QrNmSvSscRqwQ9iYW2XoACNgO0cH17cY166V6FolqK1uec2vJ4c1xhsyw==}
 
-  '@deot/vc@1.3.0':
-    resolution: {integrity: sha512-dWwDpdzf+lLe4TS5hYwQci7yD0RqMmjWkeoZvNP3fAJ7Fa5lZ/Ydw8bM82CZvIw5c7qYyRFsooGTyTHeGnv13g==}
+  '@deot/vc@1.4.0':
+    resolution: {integrity: sha512-7PpFErbJ3/lm0KTlXsbfmS1zD2Gv7HxmoSV+VpHO41oxw+IGIIqpfY6yHhbbgwuJkO1w5t5HsplPoohky9XsuA==}
     peerDependencies:
-      vue: '*'
-    peerDependenciesMeta:
-      vue:
-        optional: true
+      lodash-es: '>=4.0.0'
+      vue: '>=3.5.0'
 
   '@emnapi/core@1.10.0':
     resolution: {integrity: sha512-yq6OkJ4p82CAfPl0u9mQebQHKPJkY7WrIuk205cTYnYe+k2Z8YBh11FrbRG/H6ihirqcacOgl2BIO8oyMQLeXw==}
@@ -3264,6 +3246,9 @@ packages:
     resolution: {integrity: sha512-iPZK6eYjbxRu3uB4/WZ3EsEIMJFMqAoopl3R+zuq0UjcAm/MO6KCweDgPfP3elTztoKP3KtnVHxTn2NHBSDVUw==}
     engines: {node: '>=10'}
 
+  lodash-es@4.18.1:
+    resolution: {integrity: sha512-J8xewKD/Gk22OZbhpOVSwcs60zhd95ESDwezOFuA3/099925PdHJ7OFHNTGtajL3AlZkykD32HykiMo+BIBI8A==}
+
   lodash.truncate@4.4.2:
     resolution: {integrity: sha512-jttmRe7bRse52OsWIMDLaXxWqRAmtIUccAQ3garviCqJjafXOfNMO0yMfNpdD6zbGaTU0P5Nz7e7gAT6cKmJRw==}
 
@@ -3576,9 +3561,6 @@ packages:
   normalize-path@3.0.0:
     resolution: {integrity: sha512-6eZs5Ls3WtCisHWp9S2GUy8dqkpGi4BVSz3GaqiE6ezub0512ESztXUwUB6C6IKbQkY2Pnb/mD4WYojCRwcwLA==}
     engines: {node: '>=0.10.0'}
-
-  normalize-wheel@1.0.1:
-    resolution: {integrity: sha512-1OnlAPZ3zgrk8B91HyRj+eVv+kS5u+Z0SCsak6Xil/kmgEia50ga7zfkumayonZrImffAxPU/5WcyGhzetHNPA==}
 
   nostics@1.3.0:
     resolution: {integrity: sha512-wzRsrJwNlFbqIRQt8aCeL2WE8USip/uuvGSOZV1D02CxX8ABTMbw8IywKjH7yWHETMXbWJI4OBpihg9rmz2Vyg==}
@@ -5562,133 +5544,131 @@ snapshots:
       - yaml
       - yauzl
 
-  '@deot/helper-cache@1.1.11':
+  '@deot/helper-cache@1.2.0':
     dependencies:
-      '@deot/helper-utils': 1.1.9
+      '@deot/helper-utils': 1.2.0
 
-  '@deot/helper-device@1.1.3': {}
+  '@deot/helper-device@1.2.0': {}
 
-  '@deot/helper-dom@1.1.5': {}
+  '@deot/helper-dom@1.2.0': {}
 
-  '@deot/helper-dom@1.1.7': {}
+  '@deot/helper-emitter@1.2.0': {}
 
-  '@deot/helper-emitter@1.1.3': {}
+  '@deot/helper-fp@1.2.0': {}
 
-  '@deot/helper-fp@1.1.6':
+  '@deot/helper-is@1.2.0': {}
+
+  '@deot/helper-load@1.2.0': {}
+
+  '@deot/helper-resize@1.2.0': {}
+
+  '@deot/helper-route@1.2.0':
     dependencies:
-      '@deot/helper-emitter': 1.1.3
+      '@deot/helper-utils': 1.2.0
 
-  '@deot/helper-is@1.1.3': {}
-
-  '@deot/helper-load@1.1.3': {}
-
-  '@deot/helper-resize@1.1.6': {}
-
-  '@deot/helper-route@1.1.10':
+  '@deot/helper-scheduler@1.2.0':
     dependencies:
-      '@deot/helper-utils': 1.1.9
+      '@deot/helper-emitter': 1.2.0
 
-  '@deot/helper-scheduler@1.1.9':
-    dependencies:
-      '@deot/helper-fp': 1.1.6
+  '@deot/helper-shared@1.2.0': {}
 
-  '@deot/helper-shared@1.1.3': {}
-
-  '@deot/helper-unicode@1.1.4':
+  '@deot/helper-unicode@1.2.0':
     dependencies:
       fflate: 0.8.3
 
-  '@deot/helper-utils@1.1.9': {}
+  '@deot/helper-utils@1.2.0': {}
 
-  '@deot/helper-validator@1.1.4': {}
+  '@deot/helper-validator@1.2.0': {}
 
-  '@deot/helper-wheel@1.1.9':
+  '@deot/helper-wheel@1.2.0': {}
+
+  '@deot/helper@1.2.0':
     dependencies:
-      normalize-wheel: 1.0.1
+      '@deot/helper-cache': 1.2.0
+      '@deot/helper-device': 1.2.0
+      '@deot/helper-dom': 1.2.0
+      '@deot/helper-emitter': 1.2.0
+      '@deot/helper-fp': 1.2.0
+      '@deot/helper-is': 1.2.0
+      '@deot/helper-load': 1.2.0
+      '@deot/helper-resize': 1.2.0
+      '@deot/helper-route': 1.2.0
+      '@deot/helper-scheduler': 1.2.0
+      '@deot/helper-shared': 1.2.0
+      '@deot/helper-unicode': 1.2.0
+      '@deot/helper-utils': 1.2.0
+      '@deot/helper-validator': 1.2.0
+      '@deot/helper-wheel': 1.2.0
 
-  '@deot/helper@1.1.24':
+  '@deot/http-client@1.2.1':
     dependencies:
-      '@deot/helper-cache': 1.1.11
-      '@deot/helper-device': 1.1.3
-      '@deot/helper-dom': 1.1.7
-      '@deot/helper-emitter': 1.1.3
-      '@deot/helper-fp': 1.1.6
-      '@deot/helper-is': 1.1.3
-      '@deot/helper-load': 1.1.3
-      '@deot/helper-resize': 1.1.6
-      '@deot/helper-route': 1.1.10
-      '@deot/helper-scheduler': 1.1.9
-      '@deot/helper-shared': 1.1.3
-      '@deot/helper-unicode': 1.1.4
-      '@deot/helper-utils': 1.1.9
-      '@deot/helper-validator': 1.1.4
-      '@deot/helper-wheel': 1.1.9
+      '@deot/http-core': 1.2.1
+      '@deot/http-hooks': 1.2.1
 
-  '@deot/http-client@1.1.10':
+  '@deot/http-core@1.2.1': {}
+
+  '@deot/http-hooks@1.2.1':
     dependencies:
-      '@deot/http-core': 1.1.7
-      '@deot/http-hooks': 1.1.8
+      '@deot/helper-is': 1.2.0
+      '@deot/helper-utils': 1.2.0
 
-  '@deot/http-core@1.1.7': {}
-
-  '@deot/http-hooks@1.1.8':
+  '@deot/http-server@1.2.1(debug@4.4.3(supports-color@10.2.2))':
     dependencies:
-      '@deot/helper-is': 1.1.3
-      '@deot/helper-utils': 1.1.9
-
-  '@deot/http-server@1.1.9(debug@4.4.3(supports-color@10.2.2))':
-    dependencies:
-      '@deot/helper-is': 1.1.3
-      '@deot/helper-utils': 1.1.9
-      '@deot/http-core': 1.1.7
-      '@deot/http-hooks': 1.1.8
+      '@deot/helper-is': 1.2.0
+      '@deot/helper-utils': 1.2.0
+      '@deot/http-core': 1.2.1
+      '@deot/http-hooks': 1.2.1
       follow-redirects: 1.16.1(debug@4.4.3(supports-color@10.2.2))
     transitivePeerDependencies:
       - debug
 
-  '@deot/http@1.1.10(debug@4.4.3(supports-color@10.2.2))':
+  '@deot/http@1.2.1(debug@4.4.3(supports-color@10.2.2))':
     dependencies:
-      '@deot/http-client': 1.1.10
-      '@deot/http-server': 1.1.9(debug@4.4.3(supports-color@10.2.2))
+      '@deot/http-client': 1.2.1
+      '@deot/http-server': 1.2.1(debug@4.4.3(supports-color@10.2.2))
     transitivePeerDependencies:
       - debug
 
   '@deot/style@1.3.0': {}
 
-  '@deot/vc-components@1.3.0(@deot/helper@1.1.24)(echarts@6.1.0)(vue@3.5.43(typescript@6.0.3))':
+  '@deot/vc-components@1.4.0(echarts@6.1.0)(lodash-es@4.18.1)(vue@3.5.43(typescript@6.0.3))':
     dependencies:
-      '@deot/vc-hooks': 1.3.0(@deot/helper@1.1.24)(vue@3.5.43(typescript@6.0.3))
-      '@deot/vc-locale': 1.3.0
-      '@deot/vc-shared': 1.3.0
+      '@deot/helper-dom': 1.2.0
+      '@deot/helper-load': 1.2.0
+      '@deot/helper-resize': 1.2.0
+      '@deot/helper-scheduler': 1.2.0
+      '@deot/helper-utils': 1.2.0
+      '@deot/helper-validator': 1.2.0
+      '@deot/helper-wheel': 1.2.0
+      '@deot/vc-hooks': 1.4.0(vue@3.5.43(typescript@6.0.3))
+      '@deot/vc-locale': 1.4.0
+      '@deot/vc-shared': 1.4.0
+      lodash-es: 4.18.1
+      vue: 3.5.43(typescript@6.0.3)
     optionalDependencies:
-      '@deot/helper': 1.1.24
       echarts: 6.1.0
+
+  '@deot/vc-hooks@1.4.0(vue@3.5.43(typescript@6.0.3))':
+    dependencies:
+      '@deot/helper-resize': 1.2.0
+      '@deot/vc-shared': 1.4.0
       vue: 3.5.43(typescript@6.0.3)
 
-  '@deot/vc-hooks@1.3.0(@deot/helper@1.1.24)(vue@3.5.43(typescript@6.0.3))':
+  '@deot/vc-locale@1.4.0': {}
+
+  '@deot/vc-shared@1.4.0': {}
+
+  '@deot/vc@1.4.0(echarts@6.1.0)(lodash-es@4.18.1)(vue@3.5.43(typescript@6.0.3))':
     dependencies:
-      '@deot/vc-shared': 1.3.0
-    optionalDependencies:
-      '@deot/helper': 1.1.24
-      vue: 3.5.43(typescript@6.0.3)
-
-  '@deot/vc-locale@1.3.0': {}
-
-  '@deot/vc-shared@1.3.0': {}
-
-  '@deot/vc@1.3.0(@deot/helper@1.1.24)(echarts@6.1.0)(vue@3.5.43(typescript@6.0.3))':
-    dependencies:
-      '@deot/vc-components': 1.3.0(@deot/helper@1.1.24)(echarts@6.1.0)(vue@3.5.43(typescript@6.0.3))
-      '@deot/vc-hooks': 1.3.0(@deot/helper@1.1.24)(vue@3.5.43(typescript@6.0.3))
-      '@deot/vc-locale': 1.3.0
-      '@deot/vc-shared': 1.3.0
-    optionalDependencies:
+      '@deot/vc-components': 1.4.0(echarts@6.1.0)(lodash-es@4.18.1)(vue@3.5.43(typescript@6.0.3))
+      '@deot/vc-hooks': 1.4.0(vue@3.5.43(typescript@6.0.3))
+      '@deot/vc-locale': 1.4.0
+      '@deot/vc-shared': 1.4.0
+      lodash-es: 4.18.1
       vue: 3.5.43(typescript@6.0.3)
     transitivePeerDependencies:
-      - '@deot/helper'
       - '@zumer/snapdom'
       - echarts
-      - lodash-es
       - quill
 
   '@emnapi/core@1.10.0':
@@ -6230,7 +6210,7 @@ snapshots:
     dependencies:
       ajv: 8.20.0
       ajv-draft-04: 1.0.0(ajv@8.20.0)
-      ajv-formats: 3.0.1
+      ajv-formats: 3.0.1(ajv@8.20.0)
       fs-extra: 11.3.6
       import-lazy: 4.0.0
       jju: 1.4.0
@@ -6837,8 +6817,8 @@ snapshots:
     optionalDependencies:
       ajv: 8.20.0
 
-  ajv-formats@3.0.1:
-    dependencies:
+  ajv-formats@3.0.1(ajv@8.20.0):
+    optionalDependencies:
       ajv: 8.20.0
 
   ajv@6.15.0:
@@ -8084,6 +8064,8 @@ snapshots:
     dependencies:
       p-locate: 5.0.0
 
+  lodash-es@4.18.1: {}
+
   lodash.truncate@4.4.2: {}
 
   log-symbols@7.0.1:
@@ -8574,8 +8556,6 @@ snapshots:
       abbrev: 5.0.0
 
   normalize-path@3.0.0: {}
-
-  normalize-wheel@1.0.1: {}
 
   nostics@1.3.0: {}
 

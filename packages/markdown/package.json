@@ -23,7 +23,7 @@
     "@deot/docs-locale": "^1.3.0",
     "@deot/docs-playground": "^1.3.0",
     "@deot/docs-theme": "^1.3.0",
-    "@deot/helper-dom": "^1.1.5",
+    "@deot/helper-dom": "^1.2.0",
     "json5": "^2.2.3",
     "markdown-it": "^15.0.2",
     "markdown-it-anchor": "^10.0.0",
@@ -31,13 +31,13 @@
     "markdown-it-container": "^4.0.0"
   },
   "peerDependencies": {
-    "@deot/vc": "^1.3.0",
+    "@deot/vc": "^1.4.0",
     "vue": "^3.5.39"
   },
   "devDependencies": {
-    "@deot/helper": "^1.1.24",
+    "@deot/helper": "^1.2.0",
     "@deot/style": "^1.3.0",
-    "@deot/vc": "^1.3.0",
+    "@deot/vc": "^1.4.0",
     "echarts": "^6.1.0",
     "vue": "^3.5.43"
   }

@@ -58,7 +58,7 @@ declare global {
 	}
 }
 
-const DEFAULT_TIMEOUT = 30_000;
+const DEFAULT_TIMEOUT = 60_000;
 const DEFAULT_SETTLE = 500;
 const registry = new Map<HTMLElement, DocsCheckEntry[]>();
 
@@ -127,6 +127,19 @@ export const markCheckRendered = () => {
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
+/**
+ * 把检查中的示例滚进正文滚动容器。预览要等进入视口才挂载，检查模式不会自动滚动。
+ * @param item 示例挂载点。
+ */
+export const scrollCheckedPlaygroundIntoView = (item: HTMLElement) => {
+	const scroller = item.closest<HTMLElement>('.vc-scroller');
+	if (scroller) {
+		scroller.scrollTop += item.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+		return;
+	}
+	item.scrollIntoView?.({ block: 'center' });
+};
+
 const collectErrors = (item: HTMLElement): DocsCheckError[] => [
 	...item.querySelectorAll<HTMLElement>('.docs-playground__runtime-error, .docs-playground__error')
 ].map(node => ({
@@ -162,11 +175,13 @@ export const waitForCheckedPreview = async (
 	const timeout = options.timeout ?? DEFAULT_TIMEOUT;
 	const deadline = Date.now() + timeout;
 	let finished = false;
+	scrollCheckedPlaygroundIntoView(item);
 	while (Date.now() < deadline) {
 		if (collectErrors(item).length || isPreviewReady(item)) {
 			finished = true;
 			break;
 		}
+		scrollCheckedPlaygroundIntoView(item);
 		await sleep(50);
 	}
 	await sleep(options.settle ?? DEFAULT_SETTLE);

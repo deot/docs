@@ -6,16 +6,36 @@ const DOCS_ESM_ENTRY = /^@deot\/docs-(?:client|locale|markdown|playground|render
 /*
  * @deot/vc 1.3 起 vc-components 的 dist/index.js 为按需入口，组件 chunk 在 JS 里 import CSS，
  * 浏览器原生 ESM / import map 无法加载；沙箱固定使用单文件 legacy 产物 + 完整样式。
- * 内置 vc 资源的 URL 带上版本范围，避免以后产物结构再变时影响已发布的站点。
- * 资源键（覆盖配置使用）仍保持不带版本。
+ * 内置 vc / helper 资源的 URL 带上版本范围，避免以后产物结构或 helper 破坏性版本影响已发布的站点。
+ * helper 子包版本独立，范围与当前 vc 依赖对齐。资源键（覆盖配置使用）仍保持不带版本。
  */
-const VC_CDN_RANGE = '^1.3.0';
+const VC_CDN_RANGE = '^1.4.0';
 const VC_PACKAGES = new Set(['@deot/vc', '@deot/vc-shared', '@deot/vc-hooks', '@deot/vc-locale', '@deot/vc-components']);
+const HELPER_CDN_RANGES: Record<string, string> = {
+	'@deot/helper': '^1.2.0',
+	'@deot/helper-cache': '^1.2.0',
+	'@deot/helper-device': '^1.2.0',
+	'@deot/helper-dom': '^1.2.0',
+	'@deot/helper-emitter': '^1.2.0',
+	'@deot/helper-fp': '^1.2.0',
+	'@deot/helper-is': '^1.2.0',
+	'@deot/helper-load': '^1.2.0',
+	'@deot/helper-resize': '^1.2.0',
+	'@deot/helper-route': '^1.2.0',
+	'@deot/helper-scheduler': '^1.2.0',
+	'@deot/helper-shared': '^1.2.0',
+	'@deot/helper-unicode': '^1.2.0',
+	'@deot/helper-utils': '^1.2.0',
+	'@deot/helper-validator': '^1.2.0',
+	'@deot/helper-wheel': '^1.2.0'
+};
 
-const withVcRange = (asset: string) => {
+const withCdnRange = (asset: string) => {
 	const match = asset.match(/^((?:@[^/]+\/)?[^/@]+)(\/.*)$/u);
+	if (!match) return asset;
+	const range = VC_PACKAGES.has(match[1]) ? VC_CDN_RANGE : HELPER_CDN_RANGES[match[1]];
 	// 直接写编码后的形式，与 URL 解析（pathname）后的结果一致，样式去重与覆盖比较不受影响。
-	return match && VC_PACKAGES.has(match[1]) ? `${match[1]}@${encodeURIComponent(VC_CDN_RANGE)}${match[2]}` : asset;
+	return range ? `${match[1]}@${encodeURIComponent(range)}${match[2]}` : asset;
 };
 
 const PREVIEW_STYLE_ASSETS = [
@@ -44,8 +64,8 @@ const BUILTIN_IMPORT_ASSETS: Record<string, string> = {
 	'@deot/helper-device': '@deot/helper-device/dist/index.js',
 	'@deot/helper-route': '@deot/helper-route/dist/index.js',
 	'@deot/helper-unicode': '@deot/helper-unicode/dist/index.js',
+	'@deot/helper-shared': '@deot/helper-shared/dist/index.js',
 	'@deot/helper': '@deot/helper/dist/index.js',
-	'normalize-wheel': 'normalize-wheel-es/dist/index.mjs',
 	'photoswipe': 'photoswipe/dist/photoswipe.esm.js',
 	'photoswipe/lightbox': 'photoswipe/dist/photoswipe-lightbox.esm.js',
 	'vue': 'vue/dist/vue.runtime.esm-browser.js',
@@ -64,7 +84,7 @@ const jsdelivrEsmURL = (asset: string) => cdnJoin(DEFAULT_CDN_URL, asset);
 
 export const SASS_CDN_URL = jsdelivrEsmURL('sass/+esm');
 
-const cdnAsset = (cdnURL: string, asset: string) => cdnJoin(normalizeCdnURL(cdnURL), withVcRange(asset));
+const cdnAsset = (cdnURL: string, asset: string) => cdnJoin(normalizeCdnURL(cdnURL), withCdnRange(asset));
 
 export const createBuiltinImports = (
 	cdnURL = DEFAULT_CDN_URL

@@ -91,7 +91,7 @@ interface CheckWindow {
 	};
 }
 
-const DEFAULT_TIMEOUT = 30_000;
+const DEFAULT_TIMEOUT = 60_000;
 const DEFAULT_SETTLE = 500;
 
 /**

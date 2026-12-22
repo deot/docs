@@ -35,33 +35,40 @@ describe('CDN address resolution', () => {
 	it('pins built-in vc assets to the legacy single-file build with a version range', () => {
 		const imports = createBuiltinImports();
 		// 浏览器原生 ESM 无法处理按需产物中的 CSS import，沙箱固定使用 legacy + 完整样式。
-		expect(imports['@deot/vc-components']).toBe(`${jsdelivr}@deot/vc-components@%5E1.3.0/dist/index.legacy.js`);
-		expect(imports['@deot/vc']).toBe(`${jsdelivr}@deot/vc@%5E1.3.0/dist/index.js`);
-		expect(imports['@deot/vc-shared']).toBe(`${jsdelivr}@deot/vc-shared@%5E1.3.0/dist/index.js`);
-		expect(imports['@deot/helper']).toBe(`${jsdelivr}@deot/helper/dist/index.js`);
+		expect(imports['@deot/vc-components']).toBe(`${jsdelivr}@deot/vc-components@%5E1.4.0/dist/index.legacy.js`);
+		expect(imports['@deot/vc']).toBe(`${jsdelivr}@deot/vc@%5E1.4.0/dist/index.js`);
+		expect(imports['@deot/vc-shared']).toBe(`${jsdelivr}@deot/vc-shared@%5E1.4.0/dist/index.js`);
+		expect(imports['@deot/helper']).toBe(`${jsdelivr}@deot/helper@%5E1.2.0/dist/index.js`);
+		expect(imports['@deot/helper-resize']).toBe(`${jsdelivr}@deot/helper-resize@%5E1.2.0/dist/index.js`);
+		expect(imports['@deot/helper-wheel']).toBe(`${jsdelivr}@deot/helper-wheel@%5E1.2.0/dist/index.js`);
+		expect(imports['@deot/helper-shared']).toBe(`${jsdelivr}@deot/helper-shared@%5E1.2.0/dist/index.js`);
+		expect(imports['normalize-wheel']).toBeUndefined();
 		// 覆盖配置使用的资源键保持不带版本。
 		expect(createBuiltinStyles()['@deot/vc-components/dist/index.style.css'])
-			.toBe(`${jsdelivr}@deot/vc-components@%5E1.3.0/dist/index.style.css`);
+			.toBe(`${jsdelivr}@deot/vc-components@%5E1.4.0/dist/index.style.css`);
 		expect(createBuiltinImports('https://cdn.example.test/npm/')['@deot/vc-components'])
-			.toBe('https://cdn.example.test/npm/@deot/vc-components@%5E1.3.0/dist/index.legacy.js');
+			.toBe('https://cdn.example.test/npm/@deot/vc-components@%5E1.4.0/dist/index.legacy.js');
 	});
 
 	it('keeps built-in vc scripts untransformed on ESM UNPKG so their bare imports use the import map', () => {
 		const imports = createBuiltinImports();
 		const config = { runtime: { cdn: unpkg } };
 		expect(resolveCdnURL(imports['@deot/vc-components'], undefined, config))
-			.toBe('https://unpkg.com/@deot/vc-components@%5E1.3.0/dist/index.legacy.js');
+			.toBe('https://unpkg.com/@deot/vc-components@%5E1.4.0/dist/index.legacy.js');
 		expect(resolveCdnURL(imports['@deot/vc'], undefined, config))
-			.toBe('https://unpkg.com/@deot/vc@%5E1.3.0/dist/index.js');
+			.toBe('https://unpkg.com/@deot/vc@%5E1.4.0/dist/index.js');
+		expect(resolveCdnURL(imports['@deot/helper'], undefined, config))
+			.toBe('https://unpkg.com/@deot/helper@%5E1.2.0/dist/index.js');
 		expect(resolveCdnURL(imports.vue, undefined, config))
 			.toBe('https://unpkg.com/vue/dist/vue.runtime.esm-browser.js');
 		// ESM 转换入口与样式仍使用 esm.unpkg。
 		expect(resolveCdnURL(imports['lodash-es'], undefined, config)).toBe(`${unpkg}lodash-es`);
 		expect(resolveCdnURL(createBuiltinStyles()['@deot/vc-components/dist/index.style.css'], undefined, config))
-			.toBe(`${unpkg}@deot/vc-components@%5E1.3.0/dist/index.style.css`);
+			.toBe(`${unpkg}@deot/vc-components@%5E1.4.0/dist/index.style.css`);
 		expect(resolveCdnURL(imports['@deot/vc-components'], undefined, { runtime: { cdn: 'https://unpkg.com' } }))
-			.toBe('https://unpkg.com/@deot/vc-components@%5E1.3.0/dist/index.legacy.js');
-		expect(cdnModuleName(`${jsdelivr}@deot/vc@%5E1.3.0/+esm`)).toBe('@deot/vc');
+			.toBe('https://unpkg.com/@deot/vc-components@%5E1.4.0/dist/index.legacy.js');
+		expect(cdnModuleName(`${jsdelivr}@deot/vc@%5E1.4.0/+esm`)).toBe('@deot/vc');
+		expect(cdnModuleName(`${jsdelivr}@deot/helper@%5E1.2.0/+esm`)).toBe('@deot/helper');
 	});
 
 	it.each(['client', 'locale', 'markdown', 'playground', 'renderer', 'theme'])('uses the explicit JS entry for docs-%s on UNPKG', (name) => {

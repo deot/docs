@@ -872,6 +872,11 @@ describe('ResourceSlot', () => {
 		expect(wrapper.find('.remote-sfc').exists()).toBe(false);
 		expect(document.querySelectorAll('link[data-playground-style]')).toHaveLength(0);
 		expect(load).not.toHaveBeenCalled();
+		const raw = encode(JSON.stringify(config));
+		const binary = atob(raw);
+		route.query = { raw: btoa(binary.slice(0, -1) + String.fromCharCode(binary.charCodeAt(binary.length - 1) ^ 0xff)) };
+		await vi.waitFor(() => expect(wrapper.find('.docs-resource-slot__error').text()).toMatch(/预览配置无效|Invalid preview configuration/));
+		expect(wrapper.find('.remote-sfc').exists()).toBe(false);
 	});
 
 	it('shows document validation and request errors in the URL preview', async () => {

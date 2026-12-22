@@ -265,6 +265,83 @@ describe('ResourceGateway', () => {
 		warm.setPriority(200);
 	});
 
+	it('runs each scheduled task only once', async () => {
+		const scheduler = new RequestScheduler(2);
+		const runs = [0, 0, 0];
+		await Promise.all(runs.map((_, index) => scheduler.schedule(async () => {
+			runs[index]++;
+		})));
+		await Promise.resolve();
+		expect(runs).toEqual([1, 1, 1]);
+	});
+
+	it('runs tasks queued while earlier work is still in flight', async () => {
+		let releaseFirst!: () => void;
+		const blocked = new Promise<void>((resolve) => {
+			releaseFirst = resolve;
+		});
+		const order: string[] = [];
+		const scheduler = new RequestScheduler(1);
+		const first = scheduler.schedule(async () => {
+			order.push('first');
+			await blocked;
+		});
+		await vi.waitFor(() => expect(order).toEqual(['first']));
+		const second = scheduler.schedule(async () => {
+			order.push('second');
+		});
+		expect(order).toEqual(['first']);
+		releaseFirst();
+		await Promise.all([first, second]);
+		expect(order).toEqual(['first', 'second']);
+	});
+
+	it('does not restart after the queue drains', async () => {
+		const scheduler = new RequestScheduler(1);
+		const runs: string[] = [];
+		await scheduler.schedule(async () => {
+			runs.push('only');
+		});
+		await Promise.resolve();
+		await Promise.resolve();
+		expect(runs).toEqual(['only']);
+		await scheduler.schedule(async () => {
+			runs.push('later');
+		});
+		expect(runs).toEqual(['only', 'later']);
+	});
+
+	it('fills new slots immediately after concurrency is raised', async () => {
+		let releaseFirst!: () => void;
+		const blocked = new Promise<void>((resolve) => {
+			releaseFirst = resolve;
+		});
+		const started: string[] = [];
+		const scheduler = new RequestScheduler(1);
+		const first = scheduler.schedule(async () => {
+			started.push('first');
+			await blocked;
+		});
+		const second = scheduler.schedule(async () => {
+			started.push('second');
+		});
+		await vi.waitFor(() => expect(started).toEqual(['first']));
+		scheduler.setConcurrency(2);
+		await vi.waitFor(() => expect(started).toEqual(['first', 'second']));
+		releaseFirst();
+		await Promise.all([first, second]);
+	});
+
+	it('continues later tasks after a scheduled task fails', async () => {
+		const scheduler = new RequestScheduler(1);
+		const failed = scheduler.schedule(async () => {
+			throw new Error('boom');
+		});
+		const next = scheduler.schedule(async () => 'ok');
+		await expect(failed).rejects.toThrow('boom');
+		await expect(next).resolves.toBe('ok');
+	});
+
 	it('promotes a queued prefetch when the current route starts loading it', async () => {
 		let releaseFirst!: () => void;
 		const firstPending = new Promise<void>((resolve) => {

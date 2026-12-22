@@ -147,4 +147,31 @@ describe('useDocsScrollHost', () => {
 		expect(failing.api().isScrollEnd()).toBe(false);
 		failing.wrapper.unmount();
 	});
+
+	it('finds a native scroll host across Shadow DOM', async () => {
+		const frames = mockAnimationFrames();
+		const scroller = document.createElement('div');
+		scroller.style.overflow = 'auto';
+		Object.defineProperty(scroller, 'clientHeight', { value: 120 });
+		Object.defineProperty(scroller, 'scrollHeight', { value: 480 });
+		const host = document.createElement('div');
+		const shadow = host.attachShadow({ mode: 'open' });
+		const article = document.createElement('div');
+		shadow.append(article);
+		scroller.append(host);
+		document.body.append(scroller);
+		const onScroll = vi.fn();
+		const { api, wrapper } = setup(article, { onScroll });
+		await flushPromises();
+		expect(api().getMetrics()).toEqual({
+			clientHeight: 120,
+			scrollHeight: 480,
+			scrollTop: 0
+		});
+		expect(api().getViewportHeight()).toBe(120);
+		scroller.dispatchEvent(new Event('scroll'));
+		frames.flush();
+		expect(onScroll).toHaveBeenCalledTimes(1);
+		wrapper.unmount();
+	});
 });

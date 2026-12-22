@@ -85,7 +85,7 @@ pnpm exec doc check --include 'docs/**' --mode both --reporter json
 | `--port <port>` | `preview` | 监听端口，默认 `4173`。 |
 | `--mode <mode>` | `check` | `declared`（默认，按示例自己的 `local`）、`local`、`iframe`，或 `both`（每个示例两种方式各跑一次）。 |
 | `--include <pattern>` | `check` | 只检查路由或源文件匹配的页面；含 `*` 时按通配符（`**` 跨目录），否则按子串。 |
-| `--timeout <ms>` | `check` | 单个示例等待挂载的上限，默认 `30000`。 |
+| `--timeout <ms>` | `check` | 单个示例等待挂载的上限，默认 `60000`。 |
 | `--settle <ms>` | `check` | 挂载后继续收集异步错误的时间，默认 `500`。 |
 | `--reporter <type>` | `check` | `text`（默认）或 `json`。 |
 | `--url <url>` | `check` | 检查已在运行的站点，不启动开发服务。 |

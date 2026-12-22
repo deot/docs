@@ -1,4 +1,4 @@
-import { Parallel, Task } from '@deot/helper-fp';
+import { Task } from '@deot/helper-scheduler';
 
 type ScheduledRequest = (() => Promise<unknown>) & { priority: number };
 
@@ -11,17 +11,19 @@ export type ScheduledResult<T> = Promise<T> & {
 
 /**
  * 所有 Gateway 请求共用的、支持优先级的并发边界。
+ * 队列按优先级升序排列，空闲槽位从队尾取最高优先级任务；
+ * 同优先级保持入队顺序，后入队的先执行。
  */
 export class RequestScheduler {
 	private queue: ScheduledRequest[] = [];
 
-	private parallel: Parallel | null = null;
+	private active = 0;
 
 	constructor(private concurrency: number) {}
 
 	setConcurrency(value: number) {
 		this.concurrency = Math.max(1, value);
-		this.parallel?.setConcurrency(this.concurrency);
+		this.pump();
 	}
 
 	schedule<T>(run: () => Promise<T>, priority = 0) {
@@ -38,38 +40,28 @@ export class RequestScheduler {
 				{ priority }
 			);
 			this.queue.push(task);
-			// Parallel 通过 pop() 取数组任务，因此最高优先级需要排在末尾。
 			this.queue.sort((a, b) => a.priority - b.priority);
-			this.start();
+			this.pump();
 		});
 		return Object.assign(promise, {
 			setPriority: (nextPriority: number) => {
 				if (!this.queue.includes(task) || nextPriority <= task.priority) return;
 				task.priority = nextPriority;
-				// Parallel 通过 pop() 消费任务，因此等待任务提升优先级后，
-				// 必须在下一个并发槽位释放前重新移动到队尾。
 				this.queue.sort((a, b) => a.priority - b.priority);
 			}
 		}) as ScheduledResult<T>;
 	}
 
-	private start() {
-		if (!this.parallel) {
-			const parallel = new Parallel(this.queue, this.concurrency, { skipError: true });
-			this.parallel = parallel;
-			void this.run(parallel);
-		}
-		this.parallel.setConcurrency(this.concurrency);
-	}
-
-	private async run(parallel: Parallel) {
-		try {
-			await parallel.start();
-		} catch {
-			// 每个已调度 promise 都会单独收到对应的 rejection。
-		} finally {
-			if (this.parallel === parallel) this.parallel = null;
-			if (this.queue.length) this.start();
+	private pump() {
+		while (this.active < this.concurrency && this.queue.length) {
+			const task = this.queue.pop()!;
+			this.active++;
+			void Promise.resolve()
+				.then(() => task())
+				.finally(() => {
+					this.active--;
+					this.pump();
+				});
 		}
 	}
 }

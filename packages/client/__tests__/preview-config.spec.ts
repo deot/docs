@@ -25,8 +25,24 @@ describe('renderer preview configuration', () => {
 		expect(readPreviewConfig({ styles: ['/a.css?fonts=a,b', '/b.css'] }).styles).toEqual(['/a.css?fonts=a,b', '/b.css']);
 	});
 
+	it('opens preview links encoded by helper-unicode 1.1.4', () => {
+		expect(readPreviewConfig({
+			raw: 'eNqrViotylGyUkpJzc3XKytNVdJRKi6pzEktVrKKVtJP1EsuLlaK1VHKzU8pBQtW1+oo5STmpQO1VGXoOvsp1QIA1AQVTQ=='
+		})).toEqual({
+			url: 'demo.vue', styles: ['/a.css'], modules: {}, lang: 'zh-CN'
+		});
+	});
+
 	it.each(['', ['a', 'b'], 'not-base64!', encode('not json'), encode('[]'), encode('{}')])('rejects invalid raw input %j', (raw) => {
 		expect(() => readPreviewConfig({ raw })).toThrow();
+	});
+
+	it('rejects zlib payloads whose checksum no longer matches', () => {
+		const raw = encode(JSON.stringify({ url: 'demo.vue' }));
+		const binary = atob(raw);
+		const corrupted = btoa(binary.slice(0, -1) + String.fromCharCode(binary.charCodeAt(binary.length - 1) ^ 0xff));
+		expect(() => decode(corrupted)).toThrow(/checksum mismatch|invalid/i);
+		expect(() => readPreviewConfig({ raw: corrupted })).toThrow();
 	});
 
 	it.each([

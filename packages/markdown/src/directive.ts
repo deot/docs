@@ -292,6 +292,7 @@ const render = async (el: HTMLElement, binding: DirectiveBinding<MarkdownDirecti
 				const app = createApp(() => renderPlayground({ local, views: ['runtime'] }));
 				app.mount(item);
 				try {
+					await nextTick();
 					return await waitForCheckedPreview(item, local, options);
 				} finally {
 					app.unmount();

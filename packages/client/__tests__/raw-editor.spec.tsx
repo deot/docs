@@ -70,6 +70,13 @@ describe('raw editor', () => {
 		await wrapper.find('.docs-raw-editor__import button').trigger('click');
 		expect(wrapper.find('[role="alert"]').exists()).toBe(true);
 		expect(getValue().url).toBe('demo.vue');
+		const raw = encode(JSON.stringify({ url: 'demo.vue' }));
+		const binary = atob(raw);
+		const corrupted = btoa(binary.slice(0, -1) + String.fromCharCode(binary.charCodeAt(binary.length - 1) ^ 0xff));
+		await wrapper.find('#raw-import').setValue(`/__docs/preview?raw=${encodeURIComponent(corrupted)}`);
+		await wrapper.find('.docs-raw-editor__import button').trigger('click');
+		expect(wrapper.find('[role="alert"]').text()).toMatch(/checksum mismatch|invalid|无效/i);
+		expect(getValue().url).toBe('demo.vue');
 		await wrapper.find('#raw-target').setValue('javascript:alert(1)');
 		expect(wrapper.find('#raw-link').text()).toBe('');
 	});
