@@ -193,6 +193,8 @@ export const useSandboxAutoHeight = (sandboxRef: Ref<SandboxExposed | null>) => 
 
 	const measure = () => {
 		frameId = 0;
+		// 所在小节或分栏被隐藏时尺寸全为 0；保留上次高度，重新显示时不会先塌缩再撑开。
+		if ((container || iframe)?.closest('[hidden]')) return;
 		if (isLocalContainer(container)) {
 			measureLocalContainer();
 			return;

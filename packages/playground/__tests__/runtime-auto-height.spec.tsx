@@ -140,6 +140,39 @@ describe('runtime auto height', () => {
 		expect(wrapper.attributes('data-height')).toBe(String(MIN_RUNTIME_HEIGHT));
 	});
 
+	it('keeps the last height while an ancestor is hidden', async () => {
+		let sandboxRef!: Ref<SandboxExposed | null>;
+		let height!: Ref<number>;
+		mount(defineComponent({
+			setup() {
+				sandboxRef = shallowRef<SandboxExposed | null>(null);
+				height = useSandboxAutoHeight(sandboxRef);
+				return () => null;
+			}
+		}));
+		const section = document.createElement('div');
+		const container = document.createElement('div');
+		section.append(container);
+		const preview = createIframe(320);
+		container.append(preview.iframe);
+		sandboxRef.value = { container };
+		await nextTick();
+		flushFrames();
+		expect(height.value).toBe(320);
+
+		const observer = ResizeObserverMock.instances.at(-1) as ResizeObserverMock;
+		section.hidden = true;
+		preview.setHeight(0);
+		observer.trigger();
+		flushFrames();
+		expect(height.value).toBe(320);
+		section.hidden = false;
+		preview.setHeight(400);
+		observer.trigger();
+		flushFrames();
+		expect(height.value).toBe(400);
+	});
+
 	it('does not retain temporary viewport height from a fixed overlay', async () => {
 		const preview = createIframe(64);
 		const overlay = preview.iframe.contentDocument!.createElement('div');
