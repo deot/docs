@@ -1,6 +1,7 @@
 import { IndexedDBStore } from '@deot/helper-cache';
 import { ContentWidthSettingsManager } from './content-width';
 import { LanguageSettingsManager } from './language';
+import { PlatformSettingsManager } from './platform';
 import { ThemeSettingsManager } from './theme';
 
 interface SettingRecord<T = unknown> {
@@ -25,6 +26,7 @@ class SettingsManager {
 	readonly language = new LanguageSettingsManager(this);
 	readonly theme = new ThemeSettingsManager(this);
 	readonly contentWidth = new ContentWidthSettingsManager(this);
+	readonly platform = new PlatformSettingsManager(this);
 
 	private createId(namespace: string, key: string) {
 		return [namespace, key].map(encodeURIComponent).join('|');
@@ -86,8 +88,15 @@ export const ContentWidth = Settings.contentWidth;
  */
 export const ContentWidthRuntime = Settings.contentWidth;
 
+/**
+ * 正文按端过滤的切换器、正文与启动流程共用的控制器。
+ */
+export const Platform = Settings.platform;
+
 export {
 	CONTENT_WIDTHS,
 	isDocsContentWidth
 } from './content-width';
 export type { DocsContentWidth } from './content-width';
+export { PLATFORMS, isDocsPlatform } from './platform';
+export type { DocsPlatform } from './platform';

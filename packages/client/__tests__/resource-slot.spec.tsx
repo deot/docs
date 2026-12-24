@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
-import { defineComponent, reactive } from 'vue';
+import { defineComponent, onMounted, reactive } from 'vue';
 import type { LocationQuery } from 'vue-router';
 import { Renderer } from '@deot/docs-renderer';
 import ResourceSlot from '../src/components/layout/resource-slot.vue';
 import { isPlainNavigationClick } from '../src/utils/link';
 import type { DocsRoute } from '../src/types';
-import { ContentWidth } from '../src/modules/settings';
+import { ContentWidth, Platform } from '../src/modules/settings';
 import { setSidebarItems } from '../src/modules/sidebar';
 import { htmlElementOf } from './fixtures/docs';
 import { encode } from '@deot/helper-unicode';
@@ -96,34 +96,45 @@ vi.mock('@deot/docs-markdown', async () => ({
 			theme: { type: String, default: 'default' },
 			indicator: { type: [Boolean, Object], default: true },
 			playground: { type: Object, default: () => ({}) },
-			showPlaygroundWarnings: { type: Boolean, default: false }
+			showPlaygroundWarnings: { type: Boolean, default: false },
+			platform: { type: String, default: 'all' }
 		},
-		setup: props => () => (
-			<div
-				class="markdown"
-				data-theme={props.theme || 'default'}
-				data-playground={JSON.stringify(props.playground || {})}
-				data-playground-warnings={String(props.showPlaygroundWarnings)}
-			>
-				<h2 id="基本">
-					<a class="header-anchor" href="#基本" aria-hidden="true">#</a>
-					{props.value}
-				</h2>
-				<a class="document-anchor" href="#details"><span>Details</span></a>
-				<h3 id="details">Details</h3>
-				<a class="readme-link" href="../dever/README.md?tab=api#rules">
-					<code>@deot/docs-dever</code>
-				</a>
-				<a class="blank-link" href="../cli/README.md" target="_blank">CLI blank</a>
-				<a class="download-link" href="../cli/README.md" download>CLI download</a>
-				<a class="external-link" href="https://example.com/docs">External</a>
-				<a class="unknown-link" href="../unknown/README.md">Unknown</a>
-				<a class="invalid-link" href="../invalid/README.md">Invalid</a>
-				<a class="toggle-link" href="../toggle/README.md">Toggle</a>
-				<a class="self-link" href="https://example.org/self" target="_self" rel="me">Self</a>
-				<a class="mail-link" href="mailto:docs@example.com">Mail</a>
-			</div>
-		)
+		emits: ['platforms'],
+		setup: (props, { emit }) => {
+			onMounted(() => emit('platforms', ['desktop', 'mobile']));
+			return () => (
+				<div
+					class="markdown"
+					data-theme={props.theme || 'default'}
+					data-playground={JSON.stringify(props.playground || {})}
+					data-playground-warnings={String(props.showPlaygroundWarnings)}
+				>
+					<h2 id="基本">
+						<a class="header-anchor" href="#基本" aria-hidden="true">#</a>
+						{props.value}
+					</h2>
+					<a class="document-anchor" href="#details"><span>Details</span></a>
+					<h3
+						id="details"
+						hidden={props.platform === 'desktop'}
+						data-docs-platform={props.platform === 'desktop' ? 'hidden' : undefined}
+					>
+						Details
+					</h3>
+					<a class="readme-link" href="../dever/README.md?tab=api#rules">
+						<code>@deot/docs-dever</code>
+					</a>
+					<a class="blank-link" href="../cli/README.md" target="_blank">CLI blank</a>
+					<a class="download-link" href="../cli/README.md" download>CLI download</a>
+					<a class="external-link" href="https://example.com/docs">External</a>
+					<a class="unknown-link" href="../unknown/README.md">Unknown</a>
+					<a class="invalid-link" href="../invalid/README.md">Invalid</a>
+					<a class="toggle-link" href="../toggle/README.md">Toggle</a>
+					<a class="self-link" href="https://example.org/self" target="_self" rel="me">Self</a>
+					<a class="mail-link" href="mailto:docs@example.com">Mail</a>
+				</div>
+			);
+		}
 	})
 }));
 vi.mock('../src/components/remote-sfc', async () => ({
@@ -356,7 +367,7 @@ describe('ResourceSlot', () => {
 		expect(wrapper.find('.docs-page-outline__title').text()).toBe('On this page');
 		expect(wrapper.findAll('.docs-page-outline__link').map(link => link.attributes('href')))
 			.toEqual(['#基本', '#details']);
-		await wrapper.findAll('.docs-content-width__option')[2]!.trigger('click');
+		await wrapper.findAll('.docs-content-width .docs-segmented__option')[2]!.trigger('click');
 		expect(wrapper.attributes('data-content-width')).toBe('full');
 	});
 
@@ -651,6 +662,31 @@ describe('ResourceSlot', () => {
 		wrapper.unmount();
 		rect.mockRestore();
 		scroller.remove();
+	});
+
+	it('reveals a hash target hidden by the platform filter until the next page', async () => {
+		load.mockResolvedValue({ content: '# Platform' });
+		await Platform.set('desktop');
+		const wrapper = mount(ResourceSlot, {
+			props: { name: 'content' },
+			global: { stubs: { RouterLink: RouterLinkStub } }
+		});
+		await vi.waitFor(() => expect(wrapper.find('.docs-platform').exists()).toBe(true));
+		const details = wrapper.find<HTMLElement>('#details').element;
+		const scroll = vi.fn(() => expect(details.hidden).toBe(false));
+		details.scrollIntoView = scroll;
+		expect(details.hidden).toBe(true);
+
+		route.hash = '#details';
+		await flushPromises();
+		expect(scroll).toHaveBeenCalled();
+		expect(Platform.current.value).toBe('all');
+
+		route.hash = '';
+		route.path = '/zh-CN/components/button';
+		await flushPromises();
+		expect(Platform.current.value).toBe('desktop');
+		await Platform.set('all');
 	});
 
 	it('resolves raw and percent-encoded hashes against Unicode heading ids', async () => {

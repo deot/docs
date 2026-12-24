@@ -13,7 +13,7 @@ import { provideRendererModules } from './components/renderer';
 import { connectResourceEvents } from './events';
 import { installDocsCheck } from './modules/check';
 import { Resource } from './modules/resource';
-import { Settings, ThemeRuntime, ContentWidthRuntime } from './modules/settings';
+import { Settings, ThemeRuntime, ContentWidthRuntime, Platform } from './modules/settings';
 import { createDocsRouter } from './router';
 import { getDocsDeploymentBase, getDefaultLanguage } from './utils/resolver';
 import { initializeDocsRuntime } from './utils/runtime';
@@ -85,6 +85,7 @@ export const bootstrap = async (config?: DocsConfig) => {
 	initializeDocsRuntime(window, config);
 	const stopTheme = ThemeRuntime.start(config);
 	const stopContentWidth = ContentWidthRuntime.start(config);
+	const stopPlatform = Platform.start(config);
 	const stopPlaygroundResource = await Resource.playground.start(config);
 	const initialLanguage = await Settings.language.restore(config);
 	const router = createDocsRouter(config, { initialLanguage });
@@ -151,6 +152,7 @@ export const bootstrap = async (config?: DocsConfig) => {
 		stopDocumentLanguage();
 		stopDocumentFavicon();
 		stopPlaygroundResource();
+		stopPlatform();
 		stopContentWidth();
 		stopTheme();
 	};

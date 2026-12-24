@@ -10,7 +10,7 @@ import DefaultHeader from '../src/components/layout/default-header.vue';
 import DefaultSidebar from '../src/components/layout/default-sidebar.vue';
 import ClientIcon from '../src/components/icon';
 import ThemeToggler from '../src/components/theme-toggler/index.vue';
-import { ContentWidth, Theme } from '../src/modules/settings';
+import { ContentWidth, Platform, Theme } from '../src/modules/settings';
 import { setSidebarItems } from '../src/modules/sidebar';
 import PageHeader from '../src/components/layout/page-header.vue';
 import PageFooter from '../src/components/layout/page-footer.vue';
@@ -906,7 +906,7 @@ describe('client layout components', () => {
 
 	it('switches markdown content width from the page header pill', async () => {
 		const wrapper = mount(() => <PageHeader />);
-		const options = wrapper.findAll('.docs-content-width__option');
+		const options = wrapper.findAll('.docs-content-width .docs-segmented__option');
 		expect(options).toHaveLength(3);
 		await options[1]!.trigger('click');
 		expect(wrapper.find('[aria-checked="true"]').attributes('aria-label')).toBe('Wide');
@@ -920,6 +920,21 @@ describe('client layout components', () => {
 		expect(wrapper.find('[aria-checked="true"]').attributes('aria-label')).toBe('Regular');
 		await wrapper.find('.docs-content-width').trigger('keydown', { key: 'Enter' });
 		expect(wrapper.find('[aria-checked="true"]').attributes('aria-label')).toBe('Regular');
+	});
+
+	it('shows the platform toggle only when the page has demos of both platforms', async () => {
+		expect(mount(() => <PageHeader />).find('.docs-platform').exists()).toBe(false);
+		expect(mount(() => <PageHeader platforms={['mobile']} />).find('.docs-platform').exists()).toBe(false);
+
+		const wrapper = mount(() => <PageHeader platforms={['desktop', 'mobile']} />);
+		const toggle = wrapper.find('.docs-platform');
+		expect(toggle.attributes('aria-label')).toBe('Demo platform');
+		expect(toggle.findAll('[role="radio"]').map(item => item.text())).toEqual(['All', 'Desktop', 'Mobile']);
+		await toggle.findAll('[role="radio"]')[2]!.trigger('click');
+		expect(toggle.find('[aria-checked="true"]').text()).toBe('Mobile');
+		expect(Platform.current.value).toBe('mobile');
+		await toggle.trigger('keydown', { key: 'ArrowRight' });
+		expect(Platform.current.value).toBe('all');
 	});
 
 	it('renders markdown page footer neighbors from the sidebar order', () => {

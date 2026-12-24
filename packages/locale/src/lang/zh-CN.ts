@@ -78,7 +78,11 @@ const zhCN = {
 			width: '内容宽度',
 			widthRegular: '常规',
 			widthWide: '超宽',
-			widthFull: '全宽'
+			widthFull: '全宽',
+			platform: '示例平台',
+			platformAll: '全部',
+			platformDesktop: '桌面',
+			platformMobile: '移动'
 		},
 		home: {},
 		demos: {

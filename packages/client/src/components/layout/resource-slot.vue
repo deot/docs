@@ -26,7 +26,7 @@
 		<template v-else-if="resourceType === 'markdown' && name === 'content'">
 			<div class="docs-resource-slot__body">
 				<div :ref="bindArticle" class="docs-resource-slot__article">
-					<PageHeader />
+					<PageHeader :platforms="platforms" />
 					<Markdown
 						ref="markdown"
 						:value="content"
@@ -34,6 +34,8 @@
 						:indicator="markdownIndicator"
 						:playground="playgroundDefaults"
 						:show-playground-warnings="showPlaygroundWarnings"
+						:platform="platform"
+						@platforms="value => platforms = value"
 						@click="handleMarkdownClick"
 					/>
 					<PageFooter />
@@ -58,6 +60,7 @@ import { computed, nextTick, onBeforeUnmount, provide, ref, watch } from 'vue';
 import type { ComponentPublicInstance } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { Markdown } from '@deot/docs-markdown';
+import type { MarkdownPlaygroundPlatform } from '@deot/docs-markdown';
 import { Renderer, validateRendererDocument } from '@deot/docs-renderer';
 import type { RendererContext, RendererDocument } from '@deot/docs-renderer';
 import { useLocale } from '@deot/docs-locale';
@@ -69,7 +72,7 @@ import PageFooter from './page-footer.vue';
 import PageOutline from './page-outline.vue';
 import RemoteSfc from '../remote-sfc';
 import { Gateway } from '../../modules/gateway';
-import { ContentWidth, Theme } from '../../modules/settings';
+import { ContentWidth, Platform, Theme } from '../../modules/settings';
 import { setSidebarItems } from '../../modules/sidebar';
 import { isExternalLink, isPlainNavigationClick, isWebLink } from '../../utils/link';
 import { classifyResourceSource, createResourceIdentity, resolveResource } from '../../utils/resolver';
@@ -105,6 +108,8 @@ const markdownIndicator = computed(() => (
 const playgroundDefaults = computed(() => resolveDocsPlaygroundComponent(docs));
 const rendererFit = computed(() => resolveDocsRendererComponent(docs).fit);
 const contentWidth = ContentWidth.current;
+const platform = Platform.current;
+const platforms = ref<MarkdownPlaygroundPlatform[]>([]);
 const content = ref('');
 const error = ref('');
 const styleError = ref('');
@@ -300,6 +305,17 @@ const alignMarkdownTarget = (target: HTMLElement) => {
 	target.scrollIntoView?.({ block: 'start' });
 };
 
+/**
+ * 目标在按端过滤隐藏的小节里时临时显示全部，不改变用户保存的选择。
+ * @param target 锚点元素。
+ * @returns 是否需要等待正文重新显示。
+ */
+const revealMarkdownTarget = (target: HTMLElement) => {
+	if (!target.closest('[data-docs-platform]')) return false;
+	Platform.reveal();
+	return true;
+};
+
 const HASH_HOLD_MS = 3000;
 const HASH_RELEASE_EVENTS = ['wheel', 'touchmove', 'keydown', 'pointerdown'] as const;
 let releaseHashHold: (() => void) | undefined;
@@ -324,7 +340,8 @@ const holdMarkdownHash = (hash: string, current: number) => {
 	const observer = new ResizeObserver(() => {
 		if (current !== generation) return release();
 		const target = getHashTarget(hash);
-		if (target) alignMarkdownTarget(target);
+		// 保存的选择可能晚于首次定位才恢复；显示后尺寸变化会再次触发对齐。
+		if (target && !revealMarkdownTarget(target)) alignMarkdownTarget(target);
 	});
 	const timer = setTimeout(release, HASH_HOLD_MS);
 	HASH_RELEASE_EVENTS.forEach(type => window.addEventListener(type, release, { capture: true, passive: true }));
@@ -351,6 +368,10 @@ const scrollToMarkdownHash = async (hash: string, current = generation) => {
 		target = getHashTarget(hash);
 	}
 	if (!target) return;
+	if (revealMarkdownTarget(target)) {
+		await nextTick();
+		if (current !== generation) return;
+	}
 	alignMarkdownTarget(target);
 	holdMarkdownHash(hash, current);
 };
@@ -459,6 +480,8 @@ const load = async () => {
 	captureTransitionHeight();
 	clear();
 	content.value = '';
+	platforms.value = [];
+	if (props.name === 'content') Platform.conceal();
 	error.value = '';
 	loading.value = false;
 	source.value = '';

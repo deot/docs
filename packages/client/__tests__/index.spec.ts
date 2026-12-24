@@ -21,6 +21,7 @@ const {
 	persistLanguage,
 	stopTheme,
 	stopContentWidth,
+	stopPlatform,
 	stopLanguagePersistence
 } = vi.hoisted(() => ({
 	use: vi.fn(),
@@ -34,6 +35,7 @@ const {
 	persistLanguage: vi.fn(async () => undefined),
 	stopTheme: vi.fn(),
 	stopContentWidth: vi.fn(),
+	stopPlatform: vi.fn(),
 	stopLanguagePersistence: vi.fn(),
 	router: {
 		name: 'router',
@@ -71,7 +73,8 @@ vi.mock('../src/modules/settings', () => ({
 		}
 	},
 	ThemeRuntime: { start: vi.fn(() => stopTheme) },
-	ContentWidthRuntime: { start: vi.fn(() => stopContentWidth) }
+	ContentWidthRuntime: { start: vi.fn(() => stopContentWidth) },
+	Platform: { start: vi.fn(() => stopPlatform) }
 }));
 
 describe('client entry', () => {

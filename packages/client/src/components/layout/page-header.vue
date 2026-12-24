@@ -4,6 +4,7 @@
 			<p class="docs-page-header__eyebrow">{{ section.label }}</p>
 		</div>
 		<div class="docs-page-header__end">
+			<PlatformToggle v-if="platforms.length > 1" />
 			<ContentWidthToggle />
 		</div>
 	</header>
@@ -13,10 +14,19 @@ import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { sidebarItems } from '../../modules/sidebar';
 import { findSidebarSection } from '../../utils/sidebar';
+import type { MarkdownPlaygroundPlatform } from '@deot/docs-markdown';
 import ContentWidthToggle from './content-width-toggle.vue';
+import PlatformToggle from './platform-toggle.vue';
 import { useRouteLang } from '../../utils/route-lang';
 
 defineOptions({ name: 'DocsPageHeader' });
+
+withDefaults(defineProps<{
+	/**
+	 * 当前正文中有示例的端；两端都有时才显示切换。
+	 */
+	platforms?: MarkdownPlaygroundPlatform[];
+}>(), { platforms: () => [] });
 
 const route = useRoute();
 const lang = useRouteLang();
@@ -64,6 +74,20 @@ const section = computed(() => {
 		text-transform: uppercase;
 		align-items: center;
 		gap: 8px;
+	}
+}
+
+// 窄屏下两个切换并排，分组名保持单行，放不下时省略。
+@media screen and (width <= 768px) {
+	@include block(docs-page-header) {
+		gap: 12px;
+
+		@include element(eyebrow) {
+			display: block;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
 	}
 }
 

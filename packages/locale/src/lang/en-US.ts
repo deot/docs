@@ -78,7 +78,11 @@ const enUS = {
 			width: 'Content width',
 			widthRegular: 'Regular',
 			widthWide: 'Wide',
-			widthFull: 'Full'
+			widthFull: 'Full',
+			platform: 'Demo platform',
+			platformAll: 'All',
+			platformDesktop: 'Desktop',
+			platformMobile: 'Mobile'
 		},
 		home: {},
 		demos: {
