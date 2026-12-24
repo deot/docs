@@ -285,6 +285,11 @@ const validateMobile = (propsData: MarkdownPlaygroundConfig) => {
 	if (typeof mobile === 'number' && Number.isFinite(mobile) && mobile > 0) return '';
 	return 'mobile 必须是 true 或正数';
 };
+const validatePlatform = (propsData: MarkdownPlaygroundConfig) => {
+	if (!('platform' in propsData)) return '';
+	if (['all', 'desktop', 'mobile'].includes(propsData.platform as string)) return '';
+	return 'platform 必须是 all、desktop 或 mobile';
+};
 const PREVIEW_VARIABLE_NAME = /^--[A-Za-z_][\w-]*$/u;
 const validatePreviewVariables = (propsData: MarkdownPlaygroundConfig) => {
 	if (!('previewVariables' in propsData)) return '';
@@ -511,6 +516,7 @@ md.core.ruler.after('markdown-tabs', 'runtime-files', (state) => {
 			|| validatePreviewScroller(propsData)
 			|| validateLocal(propsData)
 			|| validateMobile(propsData)
+			|| validatePlatform(propsData)
 			|| validatePreviewVariables(propsData)
 			|| validatePreviewVariableLinks(propsData);
 		const warnings = propsError ? [] : [...parseWarnings, ...collectPlaygroundWarnings(propsData as Record<string, unknown>)];

@@ -12,7 +12,7 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> => (
  * @param value `mobile` 配置。
  * @returns 是否开启移动端分栏。
  */
-const isMobile = (value: unknown) => (
+export const isPlaygroundMobileConfig = (value: unknown) => (
 	value === true || (typeof value === 'number' && Number.isFinite(value) && value > 0)
 );
 
@@ -47,7 +47,7 @@ export const mergePreviewVariablesByName = (
  * 块（或站点默认值）开启 `mobile` 且没有 `styleless` 时，再合并 `mobileDefaults`。
  * @param site 站点默认值，可以带 `mobileDefaults`。
  * @param block 块里的 JSON5 配置。
- * @returns 传给 Playground 的 props，不含 `mobileDefaults`。
+ * @returns 传给 Playground 的 props，不含 `mobileDefaults` 和只用于过滤的 `platform`。
  */
 export const resolvePlaygroundProps = (
 	site: MarkdownPlaygroundDefaults | undefined,
@@ -56,11 +56,13 @@ export const resolvePlaygroundProps = (
 	const { mobileDefaults, ...defaults } = isPlainObject(site) ? site as MarkdownPlaygroundDefaults : {};
 	const own = isPlainObject(block) ? block as MarkdownPlaygroundConfig : {};
 	const merged: MarkdownPlaygroundConfig = { ...defaults, ...own };
-	if (!isPlainObject(mobileDefaults) || !isMobile(merged.mobile) || merged.styleless) return merged;
+	delete merged.platform;
+	if (!isPlainObject(mobileDefaults) || !isPlaygroundMobileConfig(merged.mobile) || merged.styleless) return merged;
 	// mobileDefaults 里的 mobile 不参与合并，开关只看块与普通默认值。
 	const mobile: MarkdownPlaygroundConfig = { ...(mobileDefaults as MarkdownPlaygroundConfig) };
 	delete mobile.mobile;
 	const result: MarkdownPlaygroundConfig = { ...defaults, ...mobile, ...own };
+	delete result.platform;
 	if (Array.isArray(own.previewVariables)) {
 		result.previewVariables = mergePreviewVariablesByName(
 			mobile.previewVariables ?? defaults.previewVariables,

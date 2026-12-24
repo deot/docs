@@ -198,7 +198,12 @@ export const useDocsScrollHost = (
 		subscribeScroll(element);
 		window.addEventListener('resize', resizeTask.schedule, { passive: true });
 		mutationObserver = new MutationObserver(handleMutations);
-		mutationObserver.observe(element, { childList: true, characterData: true, subtree: true });
+		mutationObserver.observe(element, {
+			attributeFilter: ['hidden'],
+			characterData: true,
+			childList: true,
+			subtree: true
+		});
 		if (typeof ResizeObserver !== 'undefined') {
 			resizeObserver = new ResizeObserver(resizeTask.schedule);
 			observeResize(element);

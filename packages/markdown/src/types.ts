@@ -13,6 +13,16 @@ import type {
 } from '@deot/docs-playground';
 
 /**
+ * 示例所属的端。
+ */
+export type MarkdownPlaygroundPlatform = 'desktop' | 'mobile';
+
+/**
+ * 正文显示哪一端的示例，`all` 不过滤。
+ */
+export type MarkdownPlatform = 'all' | MarkdownPlaygroundPlatform;
+
+/**
  * `::: playground` 的 JSON5 配置，字段对齐 playground 组件 props。
  * 运行时校验留在 markdown.ts，避免静态导入 playground 实现破坏懒加载。
  * @see packages/playground/src/playground.vue
@@ -59,6 +69,11 @@ export interface MarkdownPlaygroundConfig {
 	 */
 	mobile?: boolean | number;
 	/**
+	 * 示例归属的端，只用于正文按端过滤，不传给 Playground。
+	 * 缺省时开启 `mobile` 为移动端，其余为桌面端；`all` 表示两端都显示。
+	 */
+	platform?: MarkdownPlatform;
+	/**
 	 * 预览底部可切换的 CSS 变量。
 	 */
 	previewVariables?: PlaygroundPreviewVariable[];
@@ -72,7 +87,7 @@ export interface MarkdownPlaygroundConfig {
 /**
  * 只在 `mobile` 生效时合并的站点默认值。
  */
-export type MarkdownPlaygroundMobileDefaults = Omit<MarkdownPlaygroundConfig, 'entry' | 'title' | 'id' | 'mobile'>;
+export type MarkdownPlaygroundMobileDefaults = Omit<MarkdownPlaygroundConfig, 'entry' | 'title' | 'id' | 'mobile' | 'platform'>;
 
 /**
  * 站点级 Playground 默认值：普通默认值 + 只作用于移动端分栏的 `mobileDefaults`。

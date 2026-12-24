@@ -22,6 +22,8 @@ import type { MarkdownTabQueryAdapter } from './tab-query';
 import type {
 	MarkdownIndicatorConfig,
 	MarkdownPlaygroundDefaults,
+	MarkdownPlaygroundPlatform,
+	MarkdownPlatform,
 	MarkdownTheme
 } from './types';
 
@@ -30,6 +32,7 @@ const emit = defineEmits<{
 	'update:modelValue': [value: string];
 	'change': [value: string];
 	'rendered': [source: string, sourceLines: number[]];
+	'platforms': [platforms: MarkdownPlaygroundPlatform[]];
 }>();
 const props = withDefaults(defineProps<{
 	indicator?: MarkdownIndicatorConfig;
@@ -51,13 +54,18 @@ const props = withDefaults(defineProps<{
 	 * 警告总会输出到 `console.warn`；Client 在开发模式下开启显示。
 	 */
 	showPlaygroundWarnings?: boolean;
+	/**
+	 * 只显示某一端的示例小节，公共内容始终保留；全文只有一端示例时不过滤。
+	 */
+	platform?: MarkdownPlatform;
 	modelValue?: string;
 	value?: string;
 }>(), {
 	indicator: true,
 	theme: 'default',
 	playground: () => ({}),
-	showPlaygroundWarnings: false
+	showPlaygroundWarnings: false,
+	platform: 'all'
 });
 
 const content = ref<HTMLElement>();
@@ -87,7 +95,9 @@ const markdownBinding = computed(() => ({
 	locale: locale.value,
 	playground: props.playground,
 	tabQuery: resolvedTabQuery.value,
-	showPlaygroundWarnings: props.showPlaygroundWarnings
+	showPlaygroundWarnings: props.showPlaygroundWarnings,
+	platform: props.platform,
+	onPlatforms: (value: MarkdownPlaygroundPlatform[]) => emit('platforms', value)
 }));
 </script>
 <style lang="scss">
@@ -97,5 +107,10 @@ const markdownBinding = computed(() => ({
 
 @include block(docs-markdown) {
 	position: relative;
+}
+
+// 作者样式里的 display 会盖过浏览器默认的 [hidden]。
+.docs-markdown-reset > [hidden] {
+	display: none !important;
 }
 </style>

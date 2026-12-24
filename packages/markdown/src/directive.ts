@@ -18,9 +18,16 @@ import {
 	waitForCheckedPreview
 } from './check';
 import type { DocsCheckEntry } from './check';
+import { applyMarkdownPlatform } from './platform';
 import { resolvePlaygroundProps } from './playground-props';
 import { collectPlaygroundDefaultsWarnings } from './playground-warnings';
-import type { MarkdownPlaygroundConfig, MarkdownPlaygroundDefaults, MarkdownPlaygroundMountProps } from './types';
+import type {
+	MarkdownPlaygroundConfig,
+	MarkdownPlaygroundDefaults,
+	MarkdownPlaygroundMountProps,
+	MarkdownPlaygroundPlatform,
+	MarkdownPlatform
+} from './types';
 
 const mountedApps = new WeakMap<HTMLElement, App[]>();
 const disposers = new WeakMap<HTMLElement, Array<() => void>>();
@@ -67,7 +74,22 @@ interface MarkdownDirectiveValue {
 	 * 在示例上方显示配置警告。警告总会输出到 `console.warn`。
 	 */
 	showPlaygroundWarnings?: boolean;
+	/**
+	 * 只显示某一端的示例；缺省为 `all`。
+	 */
+	platform?: MarkdownPlatform;
+	/**
+	 * 每次渲染后回传正文中存在的端。
+	 */
+	onPlatforms?: (platforms: MarkdownPlaygroundPlatform[]) => void;
 }
+
+/** 当前要显示的端。异步渲染期间切换时，以这里的最新值为准。 */
+const activePlatforms = new WeakMap<HTMLElement, MarkdownPlatform>();
+
+const applyPlatform = (el: HTMLElement, value: MarkdownDirectiveValue) => (
+	applyMarkdownPlatform(el, activePlatforms.get(el) || 'all', value.playground)
+);
 
 /** 已经输出过警告的站点默认值，避免每次渲染重复提示。 */
 const warnedPlaygroundDefaults = new Set<string>();
@@ -207,6 +229,8 @@ const render = async (el: HTMLElement, binding: DirectiveBinding<MarkdownDirecti
 	const env = {};
 	const tokens = Markdown.parse(binding.value.source || '', env);
 	el.innerHTML = Markdown.renderer.render(tokens, Markdown.options, env);
+	activePlatforms.set(el, binding.value.platform || 'all');
+	binding.value.onPlatforms?.(applyPlatform(el, binding.value));
 	const sourceLines = tokens.filter(token => token.level === 0 && token.map && !token.hidden && token.nesting !== -1)
 		.flatMap((token) => {
 			const line = token.map![0] + 1;
@@ -300,6 +324,8 @@ const render = async (el: HTMLElement, binding: DirectiveBinding<MarkdownDirecti
 			}
 		});
 	});
+	// 配置警告在上面才插入正文，补一次显隐。
+	applyPlatform(el, binding.value);
 
 	await nextTick();
 	if (renderVersions.get(el) !== version) return;
@@ -319,6 +345,10 @@ const update = (el: HTMLElement, binding: DirectiveBinding<MarkdownDirectiveValu
 		!== serializePlaygroundDefaults(binding.oldValue?.playground)
 	) {
 		void render(el, binding);
+	} else if (binding.value.platform !== binding.oldValue?.platform) {
+		// 只切换显隐，不重新渲染，已经运行的示例保留状态。
+		activePlatforms.set(el, binding.value.platform || 'all');
+		applyPlatform(el, binding.value);
 	}
 };
 

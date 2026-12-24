@@ -18,6 +18,7 @@ export const PLAYGROUND_CONFIG_KEYS: readonly string[] = Object.freeze([
 	'previewScroller',
 	'local',
 	'mobile',
+	'platform',
 	'previewVariables',
 	'previewVariableLinks',
 	'previewOptions',
@@ -29,7 +30,7 @@ export const PLAYGROUND_CONFIG_KEYS: readonly string[] = Object.freeze([
 export const PLAYGROUND_SITE_ONLY_KEYS: readonly string[] = Object.freeze(['mobileDefaults', 'overlay']);
 
 /** 站点默认值里不该出现的实例字段。 */
-const PLAYGROUND_INSTANCE_KEYS = new Set(['entry', 'title', 'id']);
+const PLAYGROUND_INSTANCE_KEYS = new Set(['entry', 'title', 'id', 'platform']);
 
 /**
  * @param a 第一个字符串。

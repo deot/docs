@@ -11,7 +11,8 @@ const SKIP_CLOSEST = [
 	'.docs-markdown-code-preview',
 	'[data-playground][data-code]',
 	'[data-playground][data-files]',
-	'.docs-markdown-tabs__panel[hidden]'
+	// 未选中的 tabs 分栏，以及按端过滤隐藏的小节。
+	'[hidden]'
 ].join(', ');
 
 /**

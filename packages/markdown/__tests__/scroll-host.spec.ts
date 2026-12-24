@@ -84,6 +84,11 @@ describe('useDocsScrollHost', () => {
 		await flushPromises();
 		frames.flush();
 		expect(onMutate).toHaveBeenCalledTimes(1);
+		// 按端过滤和 tabs 只切换 hidden，也需要重扫标题。
+		article.querySelector('p')!.hidden = true;
+		await flushPromises();
+		frames.flush();
+		expect(onMutate).toHaveBeenCalledTimes(2);
 
 		Object.defineProperty(window, 'innerHeight', { configurable: true, value: 700 });
 		expect(api().getHostTop()).toBe(0);

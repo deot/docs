@@ -211,6 +211,32 @@ describe('markdown', () => {
 		expect(onRendered).toHaveBeenCalledTimes(completed);
 	});
 
+	it('filters demos by platform without re-rendering mounted playgrounds', async () => {
+		const fence = '```vue\n<template><i /></template>\n```';
+		const wrapper = mount(Markdown, {
+			props: {
+				modelValue: ['## Title', runtimeWithConfig('{}', fence), '## Mobile', runtimeWithConfig('{ mobile: true }', fence)].join('\n\n'),
+				indicator: false,
+				platform: 'mobile'
+			}
+		});
+		expect(wrapper.emitted('platforms')).toEqual([[['desktop', 'mobile']]]);
+		const hidden = () => wrapper.findAll<HTMLElement>('[data-playground]').map(item => item.element.hidden);
+		// 示例异步挂载之前就已经过滤，不会先闪出全部内容。
+		expect(hidden()).toEqual([true, false]);
+		await vi.waitFor(() => expect(wrapper.findAll('.playground')).toHaveLength(2));
+		const mounted = wrapper.findAll('.playground').map(item => item.element);
+		playgroundUnmounted.mockClear();
+
+		await wrapper.setProps({ platform: 'desktop' });
+		expect(hidden()).toEqual([false, true]);
+		await wrapper.setProps({ platform: 'all' });
+		expect(hidden()).toEqual([false, false]);
+		expect(wrapper.findAll('.playground').map(item => item.element)).toEqual(mounted);
+		expect(playgroundUnmounted).not.toHaveBeenCalled();
+		wrapper.unmount();
+	});
+
 	it('reports source lines for rendered blocks including containers and raw HTML', async () => {
 		const source = [
 			'# Title', '', '<!-- comment -->', '', '<div>HTML</div><p>HTML paragraph</p>', '',

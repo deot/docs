@@ -28,5 +28,7 @@ export type {
 	MarkdownPlaygroundDefaults,
 	MarkdownPlaygroundMobileDefaults,
 	MarkdownPlaygroundMountProps,
+	MarkdownPlaygroundPlatform,
+	MarkdownPlatform,
 	MarkdownTheme
 } from './types';
